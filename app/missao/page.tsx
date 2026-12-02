@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import ThemeToggle from "../components/ThemeToggle";
 import { useChallengeDraft } from "../lib/challenge-draft";
 import {
   INVESTMENT_MACRO_CATEGORIES,
@@ -10,6 +11,7 @@ import {
   PRIVATE_CREDIT_INSTRUMENTS,
   isInvestmentProfile,
 } from "../lib/investment-categories";
+import { REQUIRED_TOTAL } from "../lib/market-mission";
 
 const macroCategoryIcons = {
   fixedIncome: {
@@ -109,8 +111,6 @@ export default function MissaoPage() {
   const participantName = draft.name.trim() || "participante";
   const profile = isInvestmentProfile(draft.profile) ? draft.profile : null;
   const profileRules = profile ? INVESTMENT_PROFILE_RULES[profile] : null;
-  const requiredChoices = 12;
-
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#07111f] text-slate-100">
       <div
@@ -135,8 +135,11 @@ export default function MissaoPage() {
               Invest<span className="text-emerald-300">Lab</span>
             </span>
           </Link>
-          <div className="text-xs font-medium text-slate-500 sm:text-sm">
-            Desafio de investimentos
+          <div className="flex items-center gap-3">
+            <ThemeToggle />
+            <div className="text-xs font-medium text-slate-500 sm:text-sm">
+              Desafio de investimentos
+            </div>
           </div>
         </header>
 
@@ -188,7 +191,7 @@ export default function MissaoPage() {
             </p>
           </section>
 
-          <section className="relative mb-6 overflow-hidden rounded-2xl border border-emerald-300/20 bg-gradient-to-br from-emerald-400/[0.09] via-[#0c1929]/95 to-[#0c1929]/90 p-5 sm:mb-7 sm:p-7">
+          <section className="mission-highlight relative mb-6 overflow-hidden rounded-2xl border border-emerald-300/20 bg-gradient-to-br from-emerald-400/[0.09] via-[#0c1929]/95 to-[#0c1929]/90 p-5 sm:mb-7 sm:p-7">
             <div aria-hidden="true" className="absolute -top-20 -right-16 size-56 rounded-full bg-emerald-400/[0.07] blur-3xl" />
             <div className="relative flex items-start gap-4">
               <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-emerald-300/20 bg-emerald-300/10 text-emerald-300">
@@ -318,7 +321,7 @@ export default function MissaoPage() {
               </div>
               <div className="inline-flex w-fit items-center gap-2 rounded-full border border-sky-300/15 bg-sky-300/[0.06] px-3 py-1.5 text-xs font-medium text-sky-200">
                 <span className="size-1.5 rounded-full bg-sky-300" />
-                Total: 0/{requiredChoices}
+                Total: 0/{REQUIRED_TOTAL}
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -478,18 +481,17 @@ export default function MissaoPage() {
               Voltar
             </Link>
             <div className="flex flex-col items-stretch gap-2 sm:items-end">
-              <button
-                type="button"
-                disabled
-                className="inline-flex min-h-12 cursor-not-allowed items-center justify-center gap-3 rounded-xl bg-slate-700 px-6 text-sm font-semibold text-slate-400"
+              <Link
+                href="/mercado"
+                className="inline-flex min-h-12 items-center justify-center gap-3 rounded-xl bg-emerald-400 px-6 text-sm font-semibold text-[#07111f] transition hover:bg-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300"
               >
                 Entrar no mercado
                 <svg viewBox="0 0 20 20" fill="none" className="size-4" aria-hidden="true">
                   <path d="M4 10h12m-5-5 5 5-5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
-              </button>
+              </Link>
               <span className="text-center text-[11px] text-slate-500 sm:text-right">
-                O mercado será a próxima etapa.
+                Etapa 3: escolha seus investimentos.
               </span>
             </div>
           </div>

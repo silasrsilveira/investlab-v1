@@ -19,3 +19,200 @@ body {
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
+
+html.theme-light {
+  color-scheme: light;
+  --background: #edf2f7;
+  --foreground: #10243a;
+}
+
+html.theme-light body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+html.theme-light [class*="bg-[#07111f]"] {
+  background-color: #edf2f7 !important;
+}
+
+html.theme-light [class*="bg-[#0c1929]"],
+html.theme-light [class*="bg-[#0a1726]"] {
+  background-color: #f9fbfd !important;
+}
+
+html.theme-light [class*="bg-[#081321]"] {
+  background-color: #f1f5f9 !important;
+}
+
+html.theme-light [class*="bg-white/"] {
+  background-color: #f8fafc !important;
+}
+
+html.theme-light button:disabled {
+  background-color: #e2e8f0 !important;
+  color: #475569 !important;
+  border-color: #cbd5e1 !important;
+  opacity: 1;
+}
+
+html.theme-light [class~="text-white"] {
+  color: #10243a !important;
+}
+
+html.theme-light [class*="text-slate-100"] {
+  color: #172b42 !important;
+}
+
+html.theme-light [class*="text-slate-200"] {
+  color: #2b3f55 !important;
+}
+
+html.theme-light [class*="text-slate-300"] {
+  color: #40546a !important;
+}
+
+html.theme-light [class*="text-slate-400"] {
+  color: #52657a !important;
+}
+
+html.theme-light [class*="text-slate-500"],
+html.theme-light [class*="text-slate-600"] {
+  color: #64778c !important;
+}
+
+html.theme-light [class*="text-sky-300"],
+html.theme-light [class*="text-sky-200"],
+html.theme-light [class*="text-sky-100"] {
+  color: #075985 !important;
+}
+
+html.theme-light [class*="text-emerald-300"],
+html.theme-light [class*="text-emerald-200"],
+html.theme-light [class*="text-emerald-100"] {
+  color: #047857 !important;
+}
+
+html.theme-light [class*="text-violet-300"],
+html.theme-light [class*="text-violet-200"],
+html.theme-light [class*="text-violet-100"] {
+  color: #6d28d9 !important;
+}
+
+html.theme-light [class*="text-amber-300"],
+html.theme-light [class*="text-amber-200"],
+html.theme-light [class*="text-amber-100"] {
+  color: #92400e !important;
+}
+
+html.theme-light [class*="text-rose-300"],
+html.theme-light [class*="text-rose-200"],
+html.theme-light [class*="text-rose-100"] {
+  color: #9f1239 !important;
+}
+
+html.theme-light [class*="text-lime-300"] {
+  color: #4d7c0f !important;
+}
+
+html.theme-light [class*="text-teal-300"] {
+  color: #0f766e !important;
+}
+
+html.theme-light [class*="border-white/"] {
+  border-color: #d3dde7 !important;
+}
+
+html.theme-light [class*="border-emerald-300/"] {
+  border-color: #86cdb2 !important;
+}
+
+html.theme-light [class*="border-sky-300/"] {
+  border-color: #9ac7e3 !important;
+}
+
+html.theme-light [class*="border-violet-300/"] {
+  border-color: #c4b5e5 !important;
+}
+
+html.theme-light [class*="border-amber-300/"] {
+  border-color: #e7c58e !important;
+}
+
+html.theme-light [class*="border-rose-300/"] {
+  border-color: #e9b4c1 !important;
+}
+
+html.theme-light [class*="border-lime-300/"] {
+  border-color: #c3d89a !important;
+}
+
+html.theme-light [class*="border-teal-300/"] {
+  border-color: #9fd5cf !important;
+}
+
+html.theme-light [class*="bg-emerald-300/"] {
+  background-color: #eaf7f0 !important;
+}
+
+html.theme-light [class*="bg-emerald-400/"] {
+  background-color: #e4f5ec !important;
+}
+
+html.theme-light [class*="bg-sky-300/"] {
+  background-color: #edf6fb !important;
+}
+
+html.theme-light [class*="bg-amber-300/"] {
+  background-color: #fff7e8 !important;
+}
+
+html.theme-light [class*="bg-rose-300/"] {
+  background-color: #fff0f3 !important;
+}
+
+html.theme-light input::placeholder {
+  color: #718198 !important;
+}
+
+html.theme-light select option {
+  background: #f8fafc;
+  color: #172b42;
+}
+
+html.theme-light [aria-label="Gráfico ilustrativo de evolução simulada do patrimônio"] [stroke="white"] {
+  stroke: #b8c5d3;
+}
+
+html.theme-light .theme-toggle {
+  border-color: #cbd5e1;
+  background-color: #f8fafc !important;
+  color: #a16207 !important;
+}
+
+html.theme-light .theme-toggle:hover {
+  border-color: #86cdb2;
+  background-color: #eef6f2 !important;
+  color: #047857 !important;
+}
+
+html.theme-light .mission-highlight {
+  border-color: #86cdb2 !important;
+  background-color: #f1faf5 !important;
+  background-image: none !important;
+}
+
+html.theme-light .mission-highlight > div[aria-hidden="true"] {
+  background-color: rgb(16 185 129 / 8%);
+}
+
+html.theme-light .mission-highlight .text-emerald-300 {
+  color: #047857 !important;
+}
+
+html.theme-light .mission-highlight .text-slate-200 {
+  color: #10243a !important;
+}
+
+html.theme-light button:not(:disabled)[class~="bg-emerald-400"]:hover {
+  background-color: #059669 !important;
+}

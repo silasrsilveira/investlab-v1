@@ -3,6 +3,7 @@
 import { type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import ThemeToggle from "../components/ThemeToggle";
 import { useChallengeDraft } from "../lib/challenge-draft";
 
 const capitalOptions = [
@@ -102,8 +103,11 @@ export default function DesafioPage() {
               Invest<span className="text-emerald-300">Lab</span>
             </span>
           </Link>
-          <div className="text-xs font-medium text-slate-500 sm:text-sm">
-            Desafio de investimentos
+          <div className="flex items-center gap-3">
+            <ThemeToggle />
+            <div className="text-xs font-medium text-slate-500 sm:text-sm">
+              Desafio de investimentos
+            </div>
           </div>
         </header>
 

@@ -16,6 +16,7 @@ export interface ChallengeDraft {
   profile: string;
   objective: string;
   horizon: string;
+  selectedInvestmentIds: string[];
 }
 
 const emptyDraft: ChallengeDraft = {
@@ -25,6 +26,7 @@ const emptyDraft: ChallengeDraft = {
   profile: "",
   objective: "",
   horizon: "",
+  selectedInvestmentIds: [],
 };
 
 const ChallengeDraftContext = createContext<{

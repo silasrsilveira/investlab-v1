@@ -1,3 +1,5 @@
+import ThemeToggle from "./components/ThemeToggle";
+
 const investmentGroups = [
   {
     name: "RENDA FIXA",
@@ -62,6 +64,7 @@ export default function Home() {
               Invest<span className="text-emerald-300">Lab</span>
             </span>
           </a>
+          <ThemeToggle />
           <div className="hidden items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-slate-400 sm:flex">
             <span className="size-1.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]" />
             Um jeito novo de aprender
