@@ -85,6 +85,7 @@ export const INVESTMENT_PROFILE_RULES: Record<
     }[];
     requiresLiquidFixedIncome: boolean;
     cryptocurrencyLimitPercent: number | null;
+    maxAssetConcentrationPercent: number;
   }
 > = {
   conservador: {
@@ -120,6 +121,7 @@ export const INVESTMENT_PROFILE_RULES: Record<
     ],
     requiresLiquidFixedIncome: false,
     cryptocurrencyLimitPercent: null,
+    maxAssetConcentrationPercent: 20,
   },
   moderado: {
     allocation: {
@@ -135,6 +137,7 @@ export const INVESTMENT_PROFILE_RULES: Record<
     mandatorySubcategorySelections: [],
     requiresLiquidFixedIncome: false,
     cryptocurrencyLimitPercent: 5,
+    maxAssetConcentrationPercent: 20,
   },
   arrojado: {
     allocation: {
@@ -149,6 +152,7 @@ export const INVESTMENT_PROFILE_RULES: Record<
     mandatorySubcategorySelections: [],
     requiresLiquidFixedIncome: true,
     cryptocurrencyLimitPercent: 10,
+    maxAssetConcentrationPercent: 25,
   },
 };
 

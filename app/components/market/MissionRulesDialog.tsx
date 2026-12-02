@@ -3,7 +3,6 @@
 import {
   INVESTMENT_MACRO_CATEGORIES,
   INVESTMENT_PROFILE_RULES,
-  MAX_ALLOCATION_PER_ASSET_PERCENT,
   type InvestmentProfile,
 } from "../../lib/investment-categories";
 import { REQUIRED_TOTAL } from "../../lib/market-mission";
@@ -132,7 +131,9 @@ export default function MissionRulesDialog({
             </h3>
             <ul className="mt-3 space-y-2 text-sm leading-5 text-slate-400">
               <li className="rounded-xl border border-white/[0.06] bg-[#081321]/70 px-3.5 py-3">
-                Nenhum perfil poderá investir mais de {MAX_ALLOCATION_PER_ASSET_PERCENT}% do capital em um único ativo.
+                {profile
+                  ? `O limite por ativo para este perfil é ${rules?.maxAssetConcentrationPercent}% do capital inicial.`
+                  : "O limite por ativo varia de acordo com o perfil do participante."}
               </li>
               {profile === "conservador" && (
                 <li className="rounded-xl border border-white/[0.06] bg-[#081321]/70 px-3.5 py-3">

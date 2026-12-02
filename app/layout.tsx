@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import { ChallengeDraftProvider } from "./lib/challenge-draft";
 import { ThemeProvider } from "./lib/theme-provider";
-import Script from "next/script";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -23,10 +22,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} h-full antialiased`}
       suppressHydrationWarning
     >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              'try{const theme=window.localStorage.getItem("investlab-theme")==="light"?"light":"dark";document.documentElement.classList.toggle("theme-light",theme==="light");document.documentElement.style.colorScheme=theme}catch{document.documentElement.classList.remove("theme-light");document.documentElement.style.colorScheme="dark"}',
+          }}
+        />
+      </head>
       <body className="min-h-full flex flex-col">
-        <Script id="investlab-theme-init" strategy="beforeInteractive">
-          {`const savedTheme = window.localStorage.getItem("investlab-theme"); if (savedTheme === "light") { document.documentElement.classList.add("theme-light"); document.documentElement.style.colorScheme = "light"; }`}
-        </Script>
         <ThemeProvider>
           <ChallengeDraftProvider>{children}</ChallengeDraftProvider>
         </ThemeProvider>

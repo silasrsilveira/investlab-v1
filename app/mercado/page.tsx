@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import ThemeToggle from "../components/ThemeToggle";
 import InvestmentCard from "../components/market/InvestmentCard";
 import InvestmentComparison from "../components/market/InvestmentComparison";
@@ -42,6 +43,7 @@ const currency = new Intl.NumberFormat("pt-BR", {
 });
 
 export default function MercadoPage() {
+  const router = useRouter();
   const { draft, setDraft } = useChallengeDraft();
   const [activeMacroCategory, setActiveMacroCategory] =
     useState<Investment["macroCategory"] | null>(null);
@@ -58,7 +60,6 @@ export default function MercadoPage() {
   const [comparisonOpen, setComparisonOpen] = useState(false);
   const [selectionOpen, setSelectionOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
-  const [nextStageMessage, setNextStageMessage] = useState(false);
 
   const profile = isInvestmentProfile(draft.profile) ? draft.profile : null;
   const selectedInvestments = useMemo(
@@ -140,7 +141,6 @@ export default function MercadoPage() {
     const alreadySelected = draft.selectedInvestmentIds.includes(investment.id);
 
     if (alreadySelected) {
-      setNextStageMessage(false);
       setDraft((current) => ({
         ...current,
         selectedInvestmentIds: current.selectedInvestmentIds.filter(
@@ -153,7 +153,6 @@ export default function MercadoPage() {
       return;
     }
     if (isInvestmentLocked(profile, investment)) return;
-    setNextStageMessage(false);
     setDraft((current) => {
       if (
         current.selectedInvestmentIds.includes(investment.id) ||
@@ -694,7 +693,7 @@ export default function MercadoPage() {
           <MissionValidationPanel
             validation={missionValidation}
             onNavigate={openMacroCategory}
-            onBuildPortfolio={() => setNextStageMessage(true)}
+            onBuildPortfolio={() => router.push("/carteira")}
           />
 
           <div className="mt-7 flex flex-col-reverse gap-3 border-t border-white/[0.08] pt-5 sm:flex-row sm:items-center sm:justify-between">
@@ -732,18 +731,16 @@ export default function MercadoPage() {
               <button
                 type="button"
                 disabled={!missionComplete}
-                onClick={() => setNextStageMessage(true)}
+                onClick={() => router.push("/carteira")}
                 className="min-h-11 rounded-xl bg-emerald-400 px-5 text-sm font-semibold text-[#07111f] transition hover:bg-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400 disabled:hover:bg-slate-700"
               >
                 Montar minha carteira
               </button>
               <span aria-live="polite" className="text-center text-[11px] text-slate-500 sm:text-right">
-                {nextStageMessage
-                  ? "As próximas etapas do desafio estarão disponíveis em breve."
-                  : missionComplete
-                    ? "Regras do perfil cumpridas."
-                    : missionValidation.overLimitTotal > 0
-                      ? `Remova ${missionValidation.overLimitTotal} investimento(s) para respeitar o limite total.`
+                {missionComplete
+                  ? "Regras do perfil cumpridas."
+                  : missionValidation.overLimitTotal > 0
+                    ? `Remova ${missionValidation.overLimitTotal} investimento(s) para respeitar o limite total.`
                     : `Complete os requisitos pendentes para continuar${missionValidation.remainingTotal > 0 ? ` (${missionValidation.remainingTotal} escolhas)` : ""}.`}
               </span>
             </div>

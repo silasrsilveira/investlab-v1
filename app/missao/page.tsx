@@ -7,7 +7,6 @@ import {
   INVESTMENT_MACRO_CATEGORIES,
   INVESTMENT_PROFILE_RULES,
   INVESTMENT_SUBCATEGORIES,
-  MAX_ALLOCATION_PER_ASSET_PERCENT,
   PRIVATE_CREDIT_INSTRUMENTS,
   isInvestmentProfile,
 } from "../lib/investment-categories";
@@ -401,7 +400,9 @@ export default function MissaoPage() {
             <ul className="grid gap-3 text-xs leading-5 text-slate-400 sm:grid-cols-2 sm:text-sm">
               <li className="flex gap-2.5 rounded-xl border border-white/[0.06] bg-[#081321]/70 p-3.5">
                 <span className="mt-2 size-1.5 shrink-0 rounded-full bg-emerald-300" />
-                Nenhum perfil poderá investir mais de {MAX_ALLOCATION_PER_ASSET_PERCENT}% do capital em um único ativo.
+                {profileRules && profile
+                  ? `O limite por ativo para o perfil ${profileNames[profile]} é ${profileRules.maxAssetConcentrationPercent}% do capital inicial.`
+                  : "O limite por ativo varia de acordo com o perfil do participante."}
               </li>
               <li className="flex gap-2.5 rounded-xl border border-white/[0.06] bg-[#081321]/70 p-3.5">
                 <span className="mt-2 size-1.5 shrink-0 rounded-full bg-sky-300" />
