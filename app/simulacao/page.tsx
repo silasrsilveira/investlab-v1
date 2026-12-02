@@ -264,15 +264,21 @@ export default function SimulationPage() {
                   );
                   const valueCents = asset?.valueCents ?? 0;
                   const returnPercent =
-                    initialCents > 0
-                      ? ((valueCents +
-                          (simulation.reinvestDividend
-                            ? 0
-                            : (asset?.cumulativeIncomeCents ?? 0)) -
-                          initialCents) /
-                          initialCents) *
-                        100
-                      : 0;
+                    (() => {
+                      const netCostCents =
+                        (asset?.costBasisCents ?? initialCents) -
+                        (asset?.withdrawalsCents ?? 0);
+                      const nonReinvestedIncomeCents =
+                        (asset?.cumulativeIncomeCents ?? 0) -
+                        (asset?.reinvestedIncomeCents ?? 0);
+                      return netCostCents > 0
+                        ? ((valueCents +
+                            nonReinvestedIncomeCents -
+                            netCostCents) /
+                            netCostCents) *
+                          100
+                        : 0;
+                    })();
                   return (
                     <InvestmentRow
                       key={investment.id}

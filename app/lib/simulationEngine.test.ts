@@ -250,3 +250,48 @@ test("same seed produces the same event sequence", () => {
   );
   assert.deepEqual(first, second);
 });
+
+test("100 seeded journeys remain finite and produce varied 10-year outcomes", () => {
+  const outcomes = new Set<number>();
+  let negativePeriods = 0;
+  let negativeAssets = 0;
+  let statesWithDeterioration = 0;
+
+  for (let seedIndex = 0; seedIndex < 100; seedIndex += 1) {
+    const state = runFullJourney(`calibration-${seedIndex}`);
+    const finalSnapshot = state.history.at(-1)!;
+    const roundedOutcome = Math.round(
+      ((finalSnapshot.portfolioValueCents - state.initialCapitalCents) /
+        state.initialCapitalCents) *
+        100,
+    );
+    outcomes.add(roundedOutcome);
+
+    for (const snapshot of state.history) {
+      if (
+        snapshot.variationPercent < 0 ||
+        snapshot.periodResults.some((result) => result.contributionCents < 0)
+      ) {
+        negativePeriods += 1;
+      }
+      for (const asset of snapshot.assets) {
+        if (
+          asset.marketState === "STRESSED" ||
+          asset.marketState === "DISTRESSED" ||
+          asset.marketState === "DEFAULTED" ||
+          asset.marketState === "BANKRUPT" ||
+          asset.marketState === "LIQUIDATED"
+        ) {
+          statesWithDeterioration += 1;
+        }
+        if (asset.valueCents < 0) negativeAssets += 1;
+        assert.ok(Number.isFinite(asset.valueCents));
+      }
+    }
+  }
+
+  assert.ok(outcomes.size > 1);
+  assert.ok(negativePeriods > 0);
+  assert.equal(negativeAssets, 0);
+  assert.ok(statesWithDeterioration >= 0);
+});

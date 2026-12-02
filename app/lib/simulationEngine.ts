@@ -41,6 +41,11 @@ export interface SimulatedAsset {
   units: number;
   averageCostCents: number;
   simulatedPriceCents: number;
+  costBasisCents: number;
+  additionalContributionsCents: number;
+  reinvestedIncomeCents: number;
+  withdrawalsCents: number;
+  marketState: "ACTIVE" | "STRESSED" | "DISTRESSED" | "DEFAULTED" | "RECOVERING" | "BANKRUPT" | "LIQUIDATED";
 }
 
 export interface AssetPeriodResult {
@@ -246,6 +251,8 @@ export function createEconomicScenario(
   periodIndex: number,
 ): EconomicScenario {
   const random = seededRandom(`${seed}|scenario|${periodIndex}`);
+  const shockRoll =
+    (hashString(`${seed}|phase-shock|${periodIndex}`) % 1000) / 1000;
   const scenario: EconomicScenario = {
     interestRate: clamp(7 + random() * 5 + (random() - 0.5) * 2, 4, 15),
     inflation: clamp(2.5 + random() * 3.5 + (random() - 0.5), 1, 9),
@@ -253,6 +260,13 @@ export function createEconomicScenario(
     marketSentiment: clamp((random() - 0.5) * 1.6, -1, 1),
     realEstateActivity: clamp((random() - 0.5) * 1.2, -1, 1),
   };
+  if (shockRoll < 0.12) {
+    scenario.economicGrowth = clamp(scenario.economicGrowth - 3.5, -6, 7);
+    scenario.marketSentiment = clamp(scenario.marketSentiment - 0.65, -1, 1);
+  } else if (shockRoll < 0.22) {
+    scenario.economicGrowth = clamp(scenario.economicGrowth - 1.8, -6, 7);
+    scenario.marketSentiment = clamp(scenario.marketSentiment - 0.35, -1, 1);
+  }
   return scenario;
 }
 
@@ -351,14 +365,14 @@ function getIncomeRate(
   }
   if (investment.macroCategory === "fixedIncome") {
     if (characteristics.fixedIncomeType === "post-fixed") {
-      return scenario.interestRate * 0.01;
+      return clamp(scenario.interestRate / 100, 0.04, 0.12);
     }
     if (characteristics.fixedIncomeType === "inflation-linked") {
       return (scenario.inflation + 3.5) * 0.01;
     }
     if (characteristics.fixedIncomeType === "pre-fixed") return 0.085;
     if (investment.subcategory === "Poupança") {
-      return Math.max(0.025, scenario.interestRate * 0.006);
+      return clamp(Math.max(0.025, scenario.interestRate * 0.006), 0.025, 0.07);
     }
     return 0.045;
   }
@@ -373,7 +387,7 @@ function createInitialSnapshot(
   allocationsCents: Record<string, number>,
   initialCapitalCents: number,
 ): SimulationSnapshot {
-  const assets = investments.map((investment) => ({
+  const assets: SimulatedAsset[] = investments.map((investment) => ({
     investmentId: investment.id,
     valueCents: roundNonNegative(allocationsCents[investment.id] ?? 0),
     cumulativeIncomeCents: 0,
@@ -403,6 +417,11 @@ function createInitialSnapshot(
         : allocationsCents[investment.id] ?? 0,
     ),
     simulatedPriceCents: roundNonNegative(investment.price * 100),
+    costBasisCents: roundNonNegative(allocationsCents[investment.id] ?? 0),
+    additionalContributionsCents: 0,
+    reinvestedIncomeCents: 0,
+    withdrawalsCents: 0,
+    marketState: "ACTIVE",
   }));
   const investedValueCents = assets.reduce(
     (total, asset) => total + asset.valueCents,
@@ -484,7 +503,6 @@ export function simulateInvestmentPeriod(
   scenario: EconomicScenario,
   characteristics: InvestmentCharacteristics,
   seed: string,
-  reinvestDividend: boolean,
 ): Omit<AssetPeriodResult, "previousValueCents" | "investmentId"> & {
   currentValueCents: number;
   incomeCents: number;
@@ -516,8 +534,19 @@ export function simulateInvestmentPeriod(
     scenario,
     randomComponent,
   );
+  const boundedAnnualReturn =
+    investment.subcategory === "Criptomoedas"
+      ? clamp(annualizedPriceReturn, -0.65, 1.2)
+      : investment.subcategory === "Ações" ||
+          investment.subcategory === "FIIs" ||
+          investment.subcategory === "ETFs" ||
+          investment.subcategory === "BDRs"
+        ? clamp(annualizedPriceReturn, -0.55, 0.8)
+        : investment.subcategory === "Imóveis"
+          ? clamp(annualizedPriceReturn, -0.25, 0.25)
+          : clamp(annualizedPriceReturn, -0.12, 0.18);
   const periodPriceReturn = clamp(
-    annualizedPriceReturn * periodYears,
+    Math.pow(1 + boundedAnnualReturn, periodYears) - 1,
     -0.9,
     2.5,
   );
@@ -525,8 +554,11 @@ export function simulateInvestmentPeriod(
     safeAppliedValue * (1 + periodPriceReturn),
   ) - safeAppliedValue;
   const incomeRate = getIncomeRate(investment, characteristics, scenario);
+  const boundedIncomeRate = clamp(incomeRate, 0, 0.16);
+  const periodIncomeRate =
+    Math.pow(1 + boundedIncomeRate, periodYears) - 1;
   const incomeCents = roundNonNegative(
-    safeAppliedValue * Math.max(0, incomeRate) * periodYears,
+    safeAppliedValue * periodIncomeRate,
   );
   const dividendCents = roundNonNegative(
     investment.subcategory === "Ações" ||
@@ -536,13 +568,10 @@ export function simulateInvestmentPeriod(
       : 0,
   );
   const currentValueCents = roundNonNegative(
-    safeAppliedValue +
-      priceChangeCents +
-      (reinvestDividend ? incomeCents : 0),
+    safeAppliedValue + priceChangeCents,
   );
   const contributionCents =
-    currentValueCents - safeAppliedValue +
-    (reinvestDividend ? 0 : incomeCents);
+    currentValueCents - safeAppliedValue;
   const scenarioImpactCents = roundNonNegative(
     Math.abs(
       safeAppliedValue *
@@ -563,6 +592,105 @@ export function simulateInvestmentPeriod(
         ? (contributionCents / safeAppliedValue) * 100
         : 0,
   };
+}
+
+function getAssetMarketState(
+  investment: Investment | undefined,
+  previousState: "ACTIVE" | "STRESSED" | "DISTRESSED" | "DEFAULTED" | "RECOVERING" | "BANKRUPT" | "LIQUIDATED",
+  seed: string,
+  periodIndex: number,
+  scenario: EconomicScenario,
+): "ACTIVE" | "STRESSED" | "DISTRESSED" | "DEFAULTED" | "RECOVERING" | "BANKRUPT" | "LIQUIDATED" {
+  if (!investment) return previousState;
+  const random = (hashString(`${seed}|state|${investment.id}|${periodIndex}`) % 1000) / 1000;
+  const characteristics = deriveInvestmentCharacteristics(investment);
+  const isStock = investment.subcategory === "Ações";
+  const isPrivateCredit =
+    investment.instrumentType === "LC" ||
+    investment.instrumentType === "LF" ||
+    investment.instrumentType === "CRI" ||
+    investment.instrumentType === "CRA" ||
+    investment.instrumentType === "Debêntures";
+  const isFii = investment.subcategory === "FIIs";
+  const adverse =
+    scenario.economicGrowth < -1.5 ||
+    scenario.interestRate > 10 ||
+    scenario.marketSentiment < -0.25 ||
+    scenario.realEstateActivity < -0.25;
+
+  if (isStock) {
+    if (previousState === "BANKRUPT") return "BANKRUPT";
+    if (previousState === "DISTRESSED") {
+      if (random < 0.28 && scenario.economicGrowth >= -0.5) return "RECOVERING";
+      if (random < 0.015 + characteristics.debtRatio * 0.012) return "BANKRUPT";
+      return "DISTRESSED";
+    }
+    if (previousState === "STRESSED") {
+      if (random < 0.20 && scenario.economicGrowth >= 0) return "RECOVERING";
+      if (random < 0.035 + characteristics.debtRatio * 0.018 + (adverse ? 0.10 : 0)) return "DISTRESSED";
+      return "STRESSED";
+    }
+    if (previousState === "RECOVERING") {
+      if (random < 0.20 && scenario.economicGrowth >= 0) return "ACTIVE";
+      if (random < 0.18 && adverse) return "STRESSED";
+      return "RECOVERING";
+    }
+    if (previousState === "ACTIVE") {
+      const distressChance =
+        Math.max(0, characteristics.debtRatio - 1.5) * 0.018 +
+        Math.max(0, -characteristics.revenueGrowth) * 0.008 +
+        (adverse ? 0.025 : 0);
+      if (random < distressChance) return "STRESSED";
+    }
+  }
+
+  if (isPrivateCredit) {
+    if (previousState === "DEFAULTED" || previousState === "LIQUIDATED") {
+      if (random < 0.45 && previousState === "DEFAULTED") return "RECOVERING";
+      return previousState;
+    }
+    if (previousState === "DISTRESSED") {
+      if (random < 0.12 + (scenario.economicGrowth >= 0 ? 0.12 : 0)) return "RECOVERING";
+      if (random < 0.12 + (adverse ? 0.16 : 0.04)) return "DEFAULTED";
+      return "DISTRESSED";
+    }
+    if (previousState === "STRESSED") {
+      if (random < 0.18 && !adverse) return "ACTIVE";
+      if (random < 0.10 + (adverse ? 0.12 : 0)) return "DISTRESSED";
+      return "STRESSED";
+    }
+    if (previousState === "RECOVERING") {
+      return random < 0.18 ? "ACTIVE" : "RECOVERING";
+    }
+    if (previousState === "ACTIVE") {
+      const internal = investment.internalCharacteristics;
+      const defaultChance =
+        (internal?.creditRiskSensitivity ?? 0.25) *
+        (internal?.distressProbability ?? 0.08) *
+        (adverse ? 0.22 : 0.015);
+      if (random < defaultChance) return "STRESSED";
+    }
+  }
+
+  if (isFii) {
+    if (previousState === "LIQUIDATED") return "LIQUIDATED";
+    if (previousState === "DISTRESSED") {
+      if (random < 0.24 && scenario.realEstateActivity >= 0) return "RECOVERING";
+      if (random < 0.025 && scenario.realEstateActivity < -0.5) return "LIQUIDATED";
+      return "DISTRESSED";
+    }
+    if (previousState === "STRESSED") {
+      if (random < 0.20 && scenario.realEstateActivity >= 0) return "ACTIVE";
+      if (random < 0.08 + (adverse ? 0.10 : 0)) return "DISTRESSED";
+      return "STRESSED";
+    }
+    if (previousState === "RECOVERING") {
+      return random < 0.25 ? "ACTIVE" : "RECOVERING";
+    }
+    if (previousState === "ACTIVE" && adverse && random < 0.08) return "STRESSED";
+  }
+
+  return "ACTIVE";
 }
 
 export function advanceSimulation(
@@ -586,8 +714,14 @@ export function advanceSimulation(
   const scenario = { ...createEconomicScenario(state.seed, nextPeriodIndex) };
   if (state.lastEvent?.id === "juros-em-alta") {
     scenario.interestRate = clamp(scenario.interestRate + 1.5, 4, 15);
+  } else if (state.lastEvent?.id === "choque-juros") {
+    scenario.interestRate = clamp(scenario.interestRate + 3, 4, 15);
+    scenario.marketSentiment = clamp(scenario.marketSentiment - 0.35, -1, 1);
   } else if (state.lastEvent?.id === "recessao") {
     scenario.economicGrowth = clamp(scenario.economicGrowth - 2.5, -6, 7);
+  } else if (state.lastEvent?.id === "recessao-forte") {
+    scenario.economicGrowth = clamp(scenario.economicGrowth - 4, -6, 7);
+    scenario.interestRate = clamp(scenario.interestRate + 1, 4, 15);
   } else if (state.lastEvent?.id === "expansao") {
     scenario.economicGrowth = clamp(scenario.economicGrowth + 2.5, -6, 7);
   } else if (state.lastEvent?.id === "inflacao") {
@@ -623,7 +757,6 @@ export function advanceSimulation(
       scenario,
       deriveInvestmentCharacteristics(investment),
       `${state.seed}|period|${nextPeriodIndex}`,
-      state.reinvestDividend,
     );
     periodIncomeCents += result.incomeCents;
     periodDividendCents += result.dividendCents;
@@ -667,9 +800,33 @@ export function advanceSimulation(
               (1 + result.returnPercent / 100),
           )
         : simulatedPriceCents;
+    const marketState = getAssetMarketState(
+      investment,
+      previousAsset?.marketState ?? "ACTIVE",
+      state.seed,
+      nextPeriodIndex,
+      scenario,
+    );
+    const seededStateFactor =
+      (hashString(`${state.seed}|loss|${result.investmentId}|${nextPeriodIndex}`) % 1000) /
+      1000;
+    let finalValueCents = roundNonNegative(result.currentValueCents);
+    if (marketState === "BANKRUPT" && investment?.subcategory === "Ações") {
+      finalValueCents = roundNonNegative(
+        result.previousValueCents * (0.02 + seededStateFactor * 0.18),
+      );
+    } else if (marketState === "DEFAULTED") {
+      finalValueCents = roundNonNegative(
+        result.previousValueCents * (0.30 + seededStateFactor * 0.50),
+      );
+    } else if (marketState === "LIQUIDATED") {
+      finalValueCents = roundNonNegative(
+        result.previousValueCents * (0.05 + seededStateFactor * 0.25),
+      );
+    }
     return {
       investmentId: result.investmentId,
-      valueCents: roundNonNegative(result.currentValueCents),
+      valueCents: finalValueCents,
       cumulativeIncomeCents:
         (previousAsset?.cumulativeIncomeCents ?? 0) + result.incomeCents,
       cumulativeDividendCents:
@@ -679,6 +836,16 @@ export function advanceSimulation(
         previousAsset?.averageCostCents ??
         simulatedPriceCents,
       simulatedPriceCents: Math.max(1, nextSimulatedPriceCents),
+      costBasisCents:
+        previousAsset?.costBasisCents ??
+        roundNonNegative(state.initialAllocationsCents[result.investmentId] ?? 0),
+      additionalContributionsCents:
+        previousAsset?.additionalContributionsCents ?? 0,
+      reinvestedIncomeCents:
+        previousAsset?.reinvestedIncomeCents ?? 0,
+      withdrawalsCents:
+        previousAsset?.withdrawalsCents ?? 0,
+      marketState,
     };
   });
   const investedValueCents = assets.reduce(
@@ -928,7 +1095,15 @@ export function applyReinvestment(
       return { state, error: "Saldo insuficiente para a compra." };
     }
 
-    if (asset) asset.valueCents = (asset.valueCents ?? 0) + usedCents;
+    if (asset) {
+      asset.valueCents = (asset.valueCents ?? 0) + usedCents;
+      asset.additionalContributionsCents =
+        (asset.additionalContributionsCents ?? 0) + usedCents;
+      asset.reinvestedIncomeCents =
+        (asset.reinvestedIncomeCents ?? 0) + usedCents;
+      asset.costBasisCents =
+        (asset.costBasisCents ?? 0) + usedCents;
+    }
     destinations.push({
       investmentId: investment.id,
       amountCents: usedCents,

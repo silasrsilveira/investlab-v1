@@ -55,4 +55,28 @@ export const ECONOMIC_EVENTS: Omit<MarketEvent, "periodIndex" | "periodLabel">[]
     title: "Recuperação imobiliária",
     description: "A ocupação aumenta e novos contratos são celebrados.",
   },
+  {
+    id: "recessao-forte",
+    category: "econômico",
+    title: "Recessão forte",
+    description: "A contração econômica se prolonga e aumenta a pressão sobre receita, crédito e ocupação.",
+  },
+  {
+    id: "choque-juros",
+    category: "econômico",
+    title: "Choque de juros",
+    description: "A taxa de juros sobe rapidamente e altera o custo de financiamento de empresas e fundos.",
+  },
+  {
+    id: "crise-setorial",
+    category: "setorial",
+    title: "Crise setorial",
+    description: "Um conjunto específico de setores fictícios enfrenta uma mudança desfavorável.",
+  },
+  {
+    id: "falencia-corporativa",
+    category: "corporativo",
+    title: "Deterioração corporativa",
+    description: "Uma combinação de pressão operacional e financeira atinge determinadas empresas.",
+  },
 ];

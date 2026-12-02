@@ -40,8 +40,10 @@ export function executeTradingDecision(
   }
 
   const latest = state.history[state.history.length - 1];
-  let cashCents = latest.cashCents + (latest.availableIncomeCents ?? 0);
-  let availableForPurchaseCents = cashCents;
+  let cashCents = latest.cashCents;
+  let remainingAvailableIncomeCents = latest.availableIncomeCents ?? 0;
+  let availableForPurchaseCents =
+    cashCents + remainingAvailableIncomeCents;
   const assets: SimulatedAsset[] = latest.assets.map((asset) => ({ ...asset }));
   const trades: TradeRecord[] = [];
 
@@ -80,6 +82,8 @@ export function executeTradingDecision(
           ? asset.valueCents - sellValueCents
           : asset.valueCents - sellValueCents,
       );
+      asset.withdrawalsCents =
+        (asset.withdrawalsCents ?? 0) + sellValueCents;
       cashCents += sellValueCents;
       availableForPurchaseCents = cashCents;
       trades.push({
@@ -134,6 +138,10 @@ export function executeTradingDecision(
           ? asset.units + quantity
           : asset.units;
       asset.valueCents = round(asset.valueCents + buyValueCents);
+      asset.additionalContributionsCents =
+        (asset.additionalContributionsCents ?? 0) + buyValueCents;
+      asset.costBasisCents =
+        (asset.costBasisCents ?? 0) + buyValueCents;
       if (isUnitAsset(investment) && nextUnits > 0) {
         asset.averageCostCents = round(
           (previousCost + buyValueCents) / nextUnits,
@@ -141,7 +149,12 @@ export function executeTradingDecision(
         asset.units = nextUnits;
       }
       availableForPurchaseCents -= buyValueCents;
-      cashCents -= buyValueCents;
+      const usedIncomeCents = Math.min(
+        remainingAvailableIncomeCents,
+        buyValueCents,
+      );
+      remainingAvailableIncomeCents -= usedIncomeCents;
+      cashCents -= buyValueCents - usedIncomeCents;
       trades.push({
         type: "BUY",
         investmentId: investment.id,
@@ -165,7 +178,7 @@ export function executeTradingDecision(
   const snapshot = {
     ...latestSnapshot,
     cashCents: round(cashCents),
-    availableIncomeCents: 0,
+    availableIncomeCents: round(remainingAvailableIncomeCents),
     investedValueCents,
     portfolioValueCents,
     assets,
