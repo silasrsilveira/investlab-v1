@@ -17,15 +17,18 @@ const ThemeContext = createContext<{
   toggleTheme: () => void;
 } | null>(null);
 
+function getThemeFromRoot(): Theme {
+  return document.documentElement.classList.contains("theme-light")
+    ? "light"
+    : "dark";
+}
+
 function applyTheme(theme: Theme) {
   document.documentElement.classList.toggle("theme-light", theme === "light");
-  document.documentElement.style.colorScheme = theme;
 }
 
 function getThemeSnapshot(): Theme {
-  return window.localStorage.getItem(THEME_STORAGE_KEY) === "light"
-    ? "light"
-    : "dark";
+  return getThemeFromRoot();
 }
 
 function getServerThemeSnapshot(): Theme {
@@ -34,12 +37,15 @@ function getServerThemeSnapshot(): Theme {
 
 function subscribeToTheme(listener: () => void) {
   themeListeners.add(listener);
-  const handleStorage = () => {
-    applyTheme(getThemeSnapshot());
-    listener();
-  };
-  window.addEventListener("storage", handleStorage);
 
+  function handleStorage(event: StorageEvent) {
+    if (event.key !== THEME_STORAGE_KEY && event.key !== null) return;
+    const nextTheme: Theme = event.newValue === "light" ? "light" : "dark";
+    applyTheme(nextTheme);
+    themeListeners.forEach((notify) => notify());
+  }
+
+  window.addEventListener("storage", handleStorage);
   return () => {
     themeListeners.delete(listener);
     window.removeEventListener("storage", handleStorage);
@@ -54,7 +60,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   );
 
   function toggleTheme() {
-    const nextTheme: Theme = theme === "dark" ? "light" : "dark";
+    const nextTheme: Theme =
+      getThemeFromRoot() === "dark" ? "light" : "dark";
     window.localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
     applyTheme(nextTheme);
     themeListeners.forEach((listener) => listener());

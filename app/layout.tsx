@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
+import Script from "next/script";
 import { ChallengeDraftProvider } from "./lib/challenge-draft";
 import { ThemeProvider } from "./lib/theme-provider";
 import "./globals.css";
@@ -23,12 +24,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html:
-              'try{const theme=window.localStorage.getItem("investlab-theme")==="light"?"light":"dark";document.documentElement.classList.toggle("theme-light",theme==="light");document.documentElement.style.colorScheme=theme}catch{document.documentElement.classList.remove("theme-light");document.documentElement.style.colorScheme="dark"}',
-          }}
-        />
+        <Script id="investlab-theme-init" strategy="beforeInteractive">
+          {`try {
+            const theme =
+              window.localStorage.getItem("investlab-theme") === "light"
+                ? "light"
+                : "dark";
+            document.documentElement.classList.toggle(
+              "theme-light",
+              theme === "light",
+            );
+          } catch {
+            document.documentElement.classList.remove("theme-light");
+          }`}
+        </Script>
       </head>
       <body className="min-h-full flex flex-col">
         <ThemeProvider>
