@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import Footer from "../components/Footer";
 import ThemeToggle from "../components/ThemeToggle";
 import { INVESTMENTS } from "../data/investments";
 import { useChallengeDraft } from "../lib/challenge-draft";
@@ -305,10 +306,10 @@ export default function SimulationPage() {
 
           <InvestorJournal decisions={simulation.investorDecisions ?? []} />
 
-          <footer className="mt-8 border-t border-white/[0.08] py-5 text-center text-[11px] leading-5 text-slate-500">
-            Simulação 100% educacional com dados fictícios. Os resultados não
-            representam garantia de desempenho futuro.
-          </footer>
+          <Footer
+            className="mt-8"
+            note="Simulação 100% educacional com dados fictícios. Os resultados não representam garantia de desempenho futuro."
+          />
         </section>
       </div>
       {simulation.pendingEvent && (

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Footer from "../components/Footer";
 import ThemeToggle from "../components/ThemeToggle";
 import { useChallengeDraft } from "../lib/challenge-draft";
 import {
@@ -497,9 +498,10 @@ export default function MissaoPage() {
             </div>
           </div>
 
-          <footer className="mt-8 border-t border-white/[0.08] py-5 text-center text-[11px] text-slate-600">
-            Simulação 100% educacional com dados fictícios.
-          </footer>
+          <Footer
+            className="mt-8"
+            note="Simulação 100% educacional com dados fictícios."
+          />
         </div>
       </div>
     </main>

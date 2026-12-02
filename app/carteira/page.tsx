@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import Footer from "../components/Footer";
 import ThemeToggle from "../components/ThemeToggle";
 import { INVESTMENTS } from "../data/investments";
 import {
@@ -444,9 +445,7 @@ export default function CarteiraPage() {
           )}
         </section>
 
-        <footer className="border-t border-white/[0.08] py-5 text-center text-[11px] text-slate-600">
-          Simulação 100% educacional com dados fictícios.
-        </footer>
+        <Footer note="Simulação 100% educacional com dados fictícios." />
       </div>
 
       {reviewOpen && allocation && (

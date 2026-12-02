@@ -11,9 +11,10 @@ const geistSans = Geist({
 });
 
 export const metadata: Metadata = {
-  title: "InvestLab | Aprenda a investir na prática",
+  title: "InvestLab | Simulador Educacional de Investimentos",
   description:
-    "Aprenda educação financeira montando uma carteira e explorando cenários de investimento em uma simulação educacional.",
+    "Plataforma educacional e gamificada para simulação de investimentos e tomada de decisões financeiras.",
+  authors: [{ name: "Silas Ribeiro da Silveira" }],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Footer from "./components/Footer";
 import ThemeToggle from "./components/ThemeToggle";
 
 const investmentGroups = [
@@ -224,10 +225,7 @@ export default function Home() {
               </div>
             ))}
           </div>
-          <footer className="flex flex-col items-center justify-between gap-2 py-6 text-[11px] text-slate-600 sm:flex-row">
-            <span>InvestLab · Aprender hoje para decidir melhor amanhã.</span>
-            <span>Conteúdo educacional. Não constitui recomendação de investimento.</span>
-          </footer>
+          <Footer variant="home" />
         </section>
       </div>
     </main>
