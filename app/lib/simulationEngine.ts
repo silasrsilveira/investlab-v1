@@ -1126,6 +1126,28 @@ export function applyReinvestment(
     (total, asset) => total + asset.valueCents,
     0,
   );
+  const reinvestmentCategories = INVESTMENT_MACRO_CATEGORIES.map((category) => {
+    const valueCents = assets
+      .filter((asset) =>
+        input.investments.some(
+          (investment) =>
+            investment.id === asset.investmentId &&
+            investment.macroCategory === category.id,
+        ),
+      )
+      .reduce((total, asset) => total + asset.valueCents, 0);
+    const previousValueCents =
+      latest.categories.find((item) => item.id === category.id)?.valueCents ?? 0;
+    return {
+      id: category.id,
+      name: category.name,
+      valueCents,
+      changePercent:
+        previousValueCents > 0
+          ? ((valueCents - previousValueCents) / previousValueCents) * 100
+          : 0,
+    };
+  });
   const snapshot: SimulationSnapshot = {
     ...latest,
     cashCents: newCashCents,
@@ -1133,6 +1155,7 @@ export function applyReinvestment(
     investedValueCents,
     portfolioValueCents: investedValueCents + newCashCents,
     assets,
+    categories: reinvestmentCategories,
     incomeOrigins: [],
   };
   const decision: ReinvestmentDecision = {

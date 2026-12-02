@@ -2,6 +2,7 @@ import type { InvestorDecision, TradeRecord } from "../types/decision";
 import type { Investment } from "../types/investment";
 import type { MarketEvent } from "../types/event";
 import type { SimulationState, SimulatedAsset } from "./simulationEngine";
+import { INVESTMENT_MACRO_CATEGORIES } from "./investment-categories";
 
 export interface TradeOrder {
   investmentId: string;
@@ -173,7 +174,35 @@ export function executeTradingDecision(
     (total, asset) => total + asset.valueCents,
     0,
   );
-  const portfolioValueCents = investedValueCents + cashCents;
+  const categories = INVESTMENT_MACRO_CATEGORIES.map((category) => {
+    const valueCents = assets
+      .filter((asset) =>
+        investments.some(
+          (investment) =>
+            investment.id === asset.investmentId &&
+            investment.macroCategory === category.id,
+        ),
+      )
+      .reduce((total, asset) => total + asset.valueCents, 0);
+    return {
+      id: category.id,
+      name: category.name,
+      valueCents,
+      changePercent: latest.categories.find((item) => item.id === category.id)
+        ? ((valueCents -
+            (latest.categories.find((item) => item.id === category.id)?.valueCents ?? 0)) /
+            Math.max(
+              1,
+              latest.categories.find((item) => item.id === category.id)?.valueCents ?? 0,
+            )) *
+          100
+        : 0,
+    };
+  });
+  const portfolioValueCents =
+    investedValueCents +
+    round(cashCents) +
+    round(remainingAvailableIncomeCents);
   const latestSnapshot = latest;
   const snapshot = {
     ...latestSnapshot,
@@ -182,6 +211,7 @@ export function executeTradingDecision(
     investedValueCents,
     portfolioValueCents,
     assets,
+    categories,
   };
   const lockedPeriod = latest.periodIndex;
   const decision: InvestorDecision = {
