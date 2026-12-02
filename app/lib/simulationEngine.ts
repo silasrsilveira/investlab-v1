@@ -1,0 +1,656 @@
+import {
+  INVESTMENT_MACRO_CATEGORIES,
+  type InvestmentMacroCategoryId,
+} from "./investment-categories";
+import type { Investment } from "../types/investment";
+
+export const SIMULATION_PERIODS = [
+  { index: 0, label: "Dia 0", yearsFromStart: 0 },
+  { index: 1, label: "3 meses", yearsFromStart: 0.25 },
+  { index: 2, label: "6 meses", yearsFromStart: 0.5 },
+  { index: 3, label: "1 ano", yearsFromStart: 1 },
+  { index: 4, label: "3 anos", yearsFromStart: 3 },
+  { index: 5, label: "5 anos", yearsFromStart: 5 },
+  { index: 6, label: "10 anos", yearsFromStart: 10 },
+] as const;
+
+export interface EconomicScenario {
+  interestRate: number;
+  inflation: number;
+  economicGrowth: number;
+  marketSentiment: number;
+  realEstateActivity: number;
+}
+
+export interface InvestmentCharacteristics {
+  debtRatio: number;
+  revenueGrowth: number;
+  vacancy: number;
+  dividendYield: number;
+  fixedIncomeType: "post-fixed" | "pre-fixed" | "inflation-linked" | "other";
+  volatility: number;
+}
+
+export interface SimulatedAsset {
+  investmentId: string;
+  valueCents: number;
+  cumulativeIncomeCents: number;
+  cumulativeDividendCents: number;
+}
+
+export interface AssetPeriodResult {
+  investmentId: string;
+  previousValueCents: number;
+  currentValueCents: number;
+  valueChangeCents: number;
+  incomeCents: number;
+  dividendCents: number;
+  scenarioImpactCents: number;
+  contributionCents: number;
+  returnPercent: number;
+}
+
+export interface SimulationCategoryValue {
+  id: InvestmentMacroCategoryId;
+  name: string;
+  valueCents: number;
+  changePercent: number;
+}
+
+export interface SimulationSnapshot {
+  periodIndex: number;
+  periodLabel: string;
+  portfolioValueCents: number;
+  investedValueCents: number;
+  cashCents: number;
+  incomeReceivedCents: number;
+  dividendReceivedCents: number;
+  cumulativeIncomeCents: number;
+  cumulativeDividendCents: number;
+  variationCents: number;
+  variationPercent: number;
+  assets: SimulatedAsset[];
+  categories: SimulationCategoryValue[];
+  periodResults: AssetPeriodResult[];
+}
+
+export interface SimulationState {
+  seed: string;
+  reinvestDividend: boolean;
+  currentPeriodIndex: number;
+  initialCapitalCents: number;
+  initialAllocationsCents: Record<string, number>;
+  history: SimulationSnapshot[];
+}
+
+export interface SimulationAdvanceResult {
+  state: SimulationState;
+  snapshot: SimulationSnapshot;
+  scenario: EconomicScenario;
+}
+
+function hashString(value: string): number {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function seededRandom(seed: string): () => number {
+  let state = hashString(seed) || 1;
+  return () => {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    return (state >>> 0) / 4294967296;
+  };
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
+
+function roundNonNegative(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.round(value));
+}
+
+function getDetailValue(investment: Investment, label: string): string {
+  return (
+    investment.details
+      .flatMap((section) => section.fields)
+      .find((field) => field.label === label)?.value ?? ""
+  );
+}
+
+function parseFirstNumber(value: string): number {
+  const match = value.match(/-?\d+(?:[.,]\d+)?/);
+  if (!match) return 0;
+  const result = Number(match[0].replace(",", "."));
+  return Number.isFinite(result) ? result : 0;
+}
+
+export function deriveInvestmentCharacteristics(
+  investment: Investment,
+): InvestmentCharacteristics {
+  const debtRatio = parseFirstNumber(
+    getDetailValue(investment, "Dívida líquida / EBITDA"),
+  );
+  const revenueGrowth = parseFirstNumber(
+    getDetailValue(investment, "Crescimento da receita"),
+  );
+  const vacancy = Math.max(
+    parseFirstNumber(getDetailValue(investment, "Vacância física")),
+    parseFirstNumber(getDetailValue(investment, "Vacância financeira")),
+  );
+  const dividendYield = parseFirstNumber(
+    getDetailValue(investment, "Dividend Yield"),
+  );
+  const fixedIncomeDescription = [
+    getDetailValue(investment, "Rentabilidade"),
+    getDetailValue(investment, "Indexador"),
+  ]
+    .join(" ")
+    .toLocaleLowerCase("pt-BR");
+
+  let fixedIncomeType: InvestmentCharacteristics["fixedIncomeType"] = "other";
+  if (fixedIncomeDescription.includes("ipca")) {
+    fixedIncomeType = "inflation-linked";
+  } else if (
+    fixedIncomeDescription.includes("cdi") ||
+    fixedIncomeDescription.includes("pós")
+  ) {
+    fixedIncomeType = "post-fixed";
+  } else if (
+    fixedIncomeDescription.includes("prefixado") ||
+    fixedIncomeDescription.includes("pré")
+  ) {
+    fixedIncomeType = "pre-fixed";
+  }
+
+  const volatility = Math.max(
+    0,
+    parseFirstNumber(getDetailValue(investment, "Volatilidade")),
+  );
+
+  return {
+    debtRatio,
+    revenueGrowth,
+    vacancy,
+    dividendYield,
+    fixedIncomeType,
+    volatility,
+  };
+}
+
+export function createSimulationSeed(
+  participantName: string,
+  initialCapitalCents: number,
+  investments: Investment[],
+  allocationsCents: Record<string, number>,
+): string {
+  const portfolioSignature = investments
+    .map(
+      (investment) =>
+        `${investment.id}:${allocationsCents[investment.id] ?? 0}`,
+    )
+    .sort()
+    .join("|");
+  return `investlab-${hashString(
+    `${participantName.trim().toLocaleLowerCase("pt-BR")}|${initialCapitalCents}|${portfolioSignature}`,
+  ).toString(36)}`;
+}
+
+export function createEconomicScenario(
+  seed: string,
+  periodIndex: number,
+): EconomicScenario {
+  const random = seededRandom(`${seed}|scenario|${periodIndex}`);
+  const scenario: EconomicScenario = {
+    interestRate: clamp(7 + random() * 5 + (random() - 0.5) * 2, 4, 15),
+    inflation: clamp(2.5 + random() * 3.5 + (random() - 0.5), 1, 9),
+    economicGrowth: clamp(-2 + random() * 5 + (random() - 0.5) * 2, -6, 7),
+    marketSentiment: clamp((random() - 0.5) * 1.6, -1, 1),
+    realEstateActivity: clamp((random() - 0.5) * 1.2, -1, 1),
+  };
+  return scenario;
+}
+
+function getPriceReturnRate(
+  investment: Investment,
+  characteristics: InvestmentCharacteristics,
+  scenario: EconomicScenario,
+  randomComponent: number,
+): number {
+  const macro = investment.macroCategory;
+  if (macro === "fixedIncome") {
+    const type = characteristics.fixedIncomeType;
+    if (type === "post-fixed") {
+      return -(scenario.interestRate - 8) * 0.002;
+    }
+    if (type === "pre-fixed") {
+      return -(scenario.interestRate - 8) * 0.012;
+    }
+    if (type === "inflation-linked") {
+      return -(scenario.interestRate - 8) * 0.004;
+    }
+    return 0;
+  }
+
+  if (investment.subcategory === "Ações") {
+    const debtSensitivity = Math.min(characteristics.debtRatio, 6) * 0.0015;
+    return (
+      scenario.economicGrowth * 0.012 +
+      scenario.marketSentiment * 0.055 +
+      characteristics.revenueGrowth * 0.002 -
+      scenario.interestRate * debtSensitivity +
+      randomComponent
+    );
+  }
+
+  if (investment.subcategory === "FIIs") {
+    return (
+      scenario.realEstateActivity * 0.045 -
+      characteristics.vacancy * 0.0015 -
+      (scenario.interestRate - 7) * 0.004 +
+      scenario.marketSentiment * 0.02 +
+      randomComponent
+    );
+  }
+
+  if (investment.subcategory === "ETFs" || investment.subcategory === "BDRs") {
+    return (
+      scenario.economicGrowth * 0.01 +
+      scenario.marketSentiment * 0.045 -
+      (scenario.interestRate - 7) * 0.003 +
+      randomComponent
+    );
+  }
+
+  if (investment.subcategory === "Criptomoedas") {
+    return (
+      scenario.marketSentiment * 0.12 +
+      scenario.economicGrowth * 0.012 +
+      randomComponent * 3.2
+    );
+  }
+
+  if (investment.subcategory === "Imóveis") {
+    return (
+      scenario.realEstateActivity * 0.025 -
+      (scenario.interestRate - 7) * 0.002 +
+      randomComponent * 0.45
+    );
+  }
+
+  if (investment.subcategory === "Previdência Privada") {
+    return (
+      scenario.economicGrowth * 0.003 +
+      scenario.marketSentiment * 0.012 +
+      randomComponent * 0.35
+    );
+  }
+
+  return (
+    scenario.economicGrowth * 0.005 +
+    scenario.marketSentiment * 0.018 +
+    randomComponent * 0.5
+  );
+}
+
+function getIncomeRate(
+  investment: Investment,
+  characteristics: InvestmentCharacteristics,
+  scenario: EconomicScenario,
+): number {
+  if (investment.subcategory === "Ações") {
+    return clamp(characteristics.dividendYield / 100, 0, 0.12);
+  }
+  if (investment.subcategory === "FIIs") {
+    return clamp(characteristics.dividendYield / 100, 0, 0.16);
+  }
+  if (investment.macroCategory === "fixedIncome") {
+    if (characteristics.fixedIncomeType === "post-fixed") {
+      return scenario.interestRate * 0.01;
+    }
+    if (characteristics.fixedIncomeType === "inflation-linked") {
+      return (scenario.inflation + 3.5) * 0.01;
+    }
+    if (characteristics.fixedIncomeType === "pre-fixed") return 0.085;
+    if (investment.subcategory === "Poupança") {
+      return Math.max(0.025, scenario.interestRate * 0.006);
+    }
+    return 0.045;
+  }
+  if (investment.subcategory === "Imóveis") return 0.045;
+  if (investment.subcategory === "Previdência Privada") return 0.015;
+  if (investment.macroCategory === "fundsAndAlternatives") return 0.02;
+  return 0;
+}
+
+function createInitialSnapshot(
+  investments: Investment[],
+  allocationsCents: Record<string, number>,
+  initialCapitalCents: number,
+): SimulationSnapshot {
+  const assets = investments.map((investment) => ({
+    investmentId: investment.id,
+    valueCents: roundNonNegative(allocationsCents[investment.id] ?? 0),
+    cumulativeIncomeCents: 0,
+    cumulativeDividendCents: 0,
+  }));
+  const investedValueCents = assets.reduce(
+    (total, asset) => total + asset.valueCents,
+    0,
+  );
+  const cashCents = Math.max(initialCapitalCents - investedValueCents, 0);
+  return {
+    periodIndex: 0,
+    periodLabel: SIMULATION_PERIODS[0].label,
+    portfolioValueCents: investedValueCents + cashCents,
+    investedValueCents,
+    cashCents,
+    incomeReceivedCents: 0,
+    dividendReceivedCents: 0,
+    cumulativeIncomeCents: 0,
+    cumulativeDividendCents: 0,
+    variationCents: 0,
+    variationPercent: 0,
+    assets,
+    categories: INVESTMENT_MACRO_CATEGORIES.map((category) => ({
+      id: category.id,
+      name: category.name,
+      valueCents: assets
+        .filter((asset) =>
+          investments.some(
+            (investment) =>
+              investment.id === asset.investmentId &&
+              investment.macroCategory === category.id,
+          ),
+        )
+        .reduce((total, asset) => total + asset.valueCents, 0),
+      changePercent: 0,
+    })),
+    periodResults: [],
+  };
+}
+
+export function createInitialSimulationState(
+  seed: string,
+  investments: Investment[],
+  allocationsCents: Record<string, number>,
+  initialCapitalCents: number,
+  reinvestDividend = false,
+): SimulationState {
+  const safeInitialCapital = roundNonNegative(initialCapitalCents);
+  const initialAllocationsCents = Object.fromEntries(
+    investments.map((investment) => [
+      investment.id,
+      roundNonNegative(allocationsCents[investment.id] ?? 0),
+    ]),
+  );
+  return {
+    seed,
+    reinvestDividend,
+    currentPeriodIndex: 0,
+    initialCapitalCents: safeInitialCapital,
+    initialAllocationsCents,
+    history: [
+      createInitialSnapshot(
+        investments,
+        initialAllocationsCents,
+        safeInitialCapital,
+      ),
+    ],
+  };
+}
+
+export function simulateInvestmentPeriod(
+  investment: Investment,
+  appliedValueCents: number,
+  periodYears: number,
+  scenario: EconomicScenario,
+  characteristics: InvestmentCharacteristics,
+  seed: string,
+  reinvestDividend: boolean,
+): Omit<AssetPeriodResult, "previousValueCents" | "investmentId"> & {
+  currentValueCents: number;
+  incomeCents: number;
+  dividendCents: number;
+} {
+  const safeAppliedValue = roundNonNegative(appliedValueCents);
+  if (safeAppliedValue === 0 || periodYears <= 0) {
+    return {
+      currentValueCents: safeAppliedValue,
+      valueChangeCents: 0,
+      incomeCents: 0,
+      dividendCents: 0,
+      scenarioImpactCents: 0,
+      contributionCents: 0,
+      returnPercent: 0,
+    };
+  }
+
+  const random = seededRandom(`${seed}|asset|${investment.id}`);
+  const randomComponent =
+    (random() - 0.5) *
+    Math.min(
+      0.1,
+      Math.max(0.012, characteristics.volatility / 100) * 0.16,
+    );
+  const annualizedPriceReturn = getPriceReturnRate(
+    investment,
+    characteristics,
+    scenario,
+    randomComponent,
+  );
+  const periodPriceReturn = clamp(
+    annualizedPriceReturn * periodYears,
+    -0.9,
+    2.5,
+  );
+  const priceChangeCents = roundNonNegative(
+    safeAppliedValue * (1 + periodPriceReturn),
+  ) - safeAppliedValue;
+  const incomeRate = getIncomeRate(investment, characteristics, scenario);
+  const incomeCents = roundNonNegative(
+    safeAppliedValue * Math.max(0, incomeRate) * periodYears,
+  );
+  const dividendCents = roundNonNegative(
+    investment.subcategory === "Ações" ||
+      investment.subcategory === "FIIs" ||
+      investment.subcategory === "Imóveis"
+      ? incomeCents
+      : 0,
+  );
+  const currentValueCents = roundNonNegative(
+    safeAppliedValue +
+      priceChangeCents +
+      (reinvestDividend ? incomeCents : 0),
+  );
+  const contributionCents =
+    currentValueCents - safeAppliedValue +
+    (reinvestDividend ? 0 : incomeCents);
+  const scenarioImpactCents = roundNonNegative(
+    Math.abs(
+      safeAppliedValue *
+        (annualizedPriceReturn - randomComponent) *
+        periodYears,
+    ),
+  ) * Math.sign(annualizedPriceReturn - randomComponent);
+
+  return {
+    currentValueCents,
+    valueChangeCents: priceChangeCents,
+    incomeCents,
+    dividendCents,
+    scenarioImpactCents,
+    contributionCents,
+    returnPercent:
+      safeAppliedValue > 0
+        ? (contributionCents / safeAppliedValue) * 100
+        : 0,
+  };
+}
+
+export function advanceSimulation(
+  state: SimulationState,
+  investments: Investment[],
+): SimulationAdvanceResult {
+  const nextPeriodIndex = Math.min(
+    state.currentPeriodIndex + 1,
+    SIMULATION_PERIODS.length - 1,
+  );
+  if (nextPeriodIndex === state.currentPeriodIndex) {
+    const latest = state.history[state.history.length - 1];
+    return {
+      state,
+      snapshot: latest,
+      scenario: createEconomicScenario(state.seed, nextPeriodIndex),
+    };
+  }
+
+  const previous = state.history[state.history.length - 1];
+  const scenario = createEconomicScenario(state.seed, nextPeriodIndex);
+  const periodYears =
+    SIMULATION_PERIODS[nextPeriodIndex].yearsFromStart -
+    SIMULATION_PERIODS[state.currentPeriodIndex].yearsFromStart;
+  let periodIncomeCents = 0;
+  let periodDividendCents = 0;
+
+  const results = investments.map((investment): AssetPeriodResult => {
+    const previousAsset = previous.assets.find(
+      (asset) => asset.investmentId === investment.id,
+    );
+    const previousValueCents = roundNonNegative(
+      previousAsset?.valueCents ?? state.initialAllocationsCents[investment.id] ?? 0,
+    );
+    const result = simulateInvestmentPeriod(
+      investment,
+      previousValueCents,
+      periodYears,
+      scenario,
+      deriveInvestmentCharacteristics(investment),
+      `${state.seed}|period|${nextPeriodIndex}`,
+      state.reinvestDividend,
+    );
+    periodIncomeCents += result.incomeCents;
+    periodDividendCents += result.dividendCents;
+    return {
+      investmentId: investment.id,
+      previousValueCents,
+      ...result,
+    };
+  });
+
+  const assets: SimulatedAsset[] = results.map((result) => {
+    const previousAsset = previous.assets.find(
+      (asset) => asset.investmentId === result.investmentId,
+    );
+    return {
+      investmentId: result.investmentId,
+      valueCents: roundNonNegative(result.currentValueCents),
+      cumulativeIncomeCents:
+        (previousAsset?.cumulativeIncomeCents ?? 0) + result.incomeCents,
+      cumulativeDividendCents:
+        (previousAsset?.cumulativeDividendCents ?? 0) + result.dividendCents,
+    };
+  });
+  const investedValueCents = assets.reduce(
+    (total, asset) => total + asset.valueCents,
+    0,
+  );
+  const cashCents = roundNonNegative(
+    previous.cashCents +
+      (state.reinvestDividend ? 0 : periodIncomeCents),
+  );
+  const portfolioValueCents = investedValueCents + cashCents;
+  const variationCents = portfolioValueCents - previous.portfolioValueCents;
+  const categories = INVESTMENT_MACRO_CATEGORIES.map((category) => {
+    const categoryAssets = assets.filter((asset) =>
+      investments.some(
+        (investment) =>
+          investment.id === asset.investmentId &&
+          investment.macroCategory === category.id,
+      ),
+    );
+    const valueCents = categoryAssets.reduce(
+      (total, asset) => total + asset.valueCents,
+      0,
+    );
+    const previousValueCents = previous.categories.find(
+      (item) => item.id === category.id,
+    )?.valueCents ?? 0;
+    return {
+      id: category.id,
+      name: category.name,
+      valueCents,
+      changePercent:
+        previousValueCents > 0
+          ? ((valueCents - previousValueCents) / previousValueCents) * 100
+          : 0,
+    };
+  });
+  const snapshot: SimulationSnapshot = {
+    periodIndex: nextPeriodIndex,
+    periodLabel: SIMULATION_PERIODS[nextPeriodIndex].label,
+    portfolioValueCents,
+    investedValueCents,
+    cashCents,
+    incomeReceivedCents: periodIncomeCents,
+    dividendReceivedCents: periodDividendCents,
+    cumulativeIncomeCents: previous.cumulativeIncomeCents + periodIncomeCents,
+    cumulativeDividendCents:
+      previous.cumulativeDividendCents + periodDividendCents,
+    variationCents,
+    variationPercent:
+      previous.portfolioValueCents > 0
+        ? (variationCents / previous.portfolioValueCents) * 100
+        : 0,
+    assets,
+    categories,
+    periodResults: results,
+  };
+  const nextState: SimulationState = {
+    ...state,
+    currentPeriodIndex: nextPeriodIndex,
+    history: [...state.history, snapshot],
+  };
+
+  return { state: nextState, snapshot, scenario };
+}
+
+export function getLargestPeriodContributions(
+  snapshot: SimulationSnapshot,
+  investments: Investment[],
+): {
+  positive: { investment: Investment; valueCents: number } | null;
+  negative: { investment: Investment; valueCents: number } | null;
+} {
+  const contributions = snapshot.periodResults.flatMap((result) => {
+    const investment = investments.find(
+      (item) => item.id === result.investmentId,
+    );
+    return investment
+      ? [{ investment, valueCents: result.contributionCents }]
+      : [];
+  });
+  return {
+    positive:
+      contributions
+        .filter((item) => item.valueCents > 0)
+        .sort((left, right) => right.valueCents - left.valueCents)[0] ?? null,
+    negative:
+      contributions
+        .filter((item) => item.valueCents < 0)
+        .sort((left, right) => left.valueCents - right.valueCents)[0] ?? null,
+  };
+}
+
+export function getCategoryNames(): Record<InvestmentMacroCategoryId, string> {
+  return Object.fromEntries(
+    INVESTMENT_MACRO_CATEGORIES.map(({ id, name }) => [id, name]),
+  ) as Record<InvestmentMacroCategoryId, string>;
+}

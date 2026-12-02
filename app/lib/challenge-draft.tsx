@@ -8,6 +8,7 @@ import {
   type ReactNode,
   type SetStateAction,
 } from "react";
+import type { SimulationState } from "./simulationEngine";
 
 export interface ChallengeDraft {
   name: string;
@@ -18,6 +19,7 @@ export interface ChallengeDraft {
   horizon: string;
   selectedInvestmentIds: string[];
   investmentAllocations: Record<string, string>;
+  simulationState: SimulationState | null;
 }
 
 const emptyDraft: ChallengeDraft = {
@@ -29,6 +31,7 @@ const emptyDraft: ChallengeDraft = {
   horizon: "",
   selectedInvestmentIds: [],
   investmentAllocations: {},
+  simulationState: null,
 };
 
 const ChallengeDraftContext = createContext<{

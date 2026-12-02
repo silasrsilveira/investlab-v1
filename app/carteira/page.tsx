@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import ThemeToggle from "../components/ThemeToggle";
@@ -19,6 +20,10 @@ import {
   getInitialCapitalCents,
   type PortfolioAllocationSummary,
 } from "../lib/portfolio-allocation";
+import {
+  createInitialSimulationState,
+  createSimulationSeed,
+} from "../lib/simulationEngine";
 import { REQUIRED_TOTAL } from "../lib/market-mission";
 import type { Investment } from "../types/investment";
 
@@ -32,6 +37,7 @@ type AllocationError = "concentration" | "insufficient-capital";
 
 export default function CarteiraPage() {
   const { draft, setDraft } = useChallengeDraft();
+  const router = useRouter();
   const [allocationErrors, setAllocationErrors] = useState<
     Record<string, AllocationError>
   >({});
@@ -68,6 +74,34 @@ export default function CarteiraPage() {
   const maximumPerAssetCents = Math.floor(
     (initialCapitalCents * maximumPercent) / 100,
   );
+
+  function startSimulation() {
+    if (!allocation?.complete || allocation.assets.length !== REQUIRED_TOTAL) {
+      return;
+    }
+
+    const allocationsCents = Object.fromEntries(
+      allocation.assets.map((asset) => [
+        asset.investment.id,
+        asset.amountCents,
+      ]),
+    );
+    const seed = createSimulationSeed(
+      draft.name,
+      initialCapitalCents,
+      investments,
+      allocationsCents,
+    );
+    const simulationState = createInitialSimulationState(
+      seed,
+      investments,
+      allocationsCents,
+      initialCapitalCents,
+    );
+
+    setDraft((current) => ({ ...current, simulationState }));
+    router.push("/simulacao");
+  }
 
   function updateAllocation(investment: Investment, value: string) {
     if (!profile) return;
@@ -419,6 +453,7 @@ export default function CarteiraPage() {
         <AllocationReviewDialog
           allocation={allocation}
           onClose={() => setReviewOpen(false)}
+          onStartSimulation={startSimulation}
         />
       )}
     </main>
@@ -487,9 +522,11 @@ function SummaryRow({
 function AllocationReviewDialog({
   allocation,
   onClose,
+  onStartSimulation,
 }: {
   allocation: PortfolioAllocationSummary;
   onClose: () => void;
+  onStartSimulation: () => void;
 }) {
   const missingAssets = allocation.assets.filter((asset) => asset.missing);
   const issues = [
@@ -676,18 +713,13 @@ function AllocationReviewDialog({
           </button>
           <button
             type="button"
-            disabled
-            title="A etapa de simulação estará disponível em breve."
+            onClick={onStartSimulation}
+            disabled={!allocation.complete}
             className="min-h-10 rounded-lg bg-emerald-400 px-4 text-xs font-semibold text-[#07111f] transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400 disabled:hover:bg-slate-700"
           >
             Iniciar simulação
           </button>
         </div>
-        {allocation.complete && (
-          <p className="mt-2 text-right text-[10px] text-slate-500">
-            A etapa de simulação estará disponível em breve.
-          </p>
-        )}
       </section>
     </div>
   );
