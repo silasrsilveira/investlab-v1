@@ -41,6 +41,7 @@ const CHALLENGE_DRAFT_STORAGE_KEY = "investlab-challenge-draft";
 const ChallengeDraftContext = createContext<{
   draft: ChallengeDraft;
   setDraft: Dispatch<SetStateAction<ChallengeDraft>>;
+  resetDraft: () => void;
 } | null>(null);
 
 export function ChallengeDraftProvider({ children }: { children: ReactNode }) {
@@ -71,7 +72,9 @@ export function ChallengeDraftProvider({ children }: { children: ReactNode }) {
   }, [draft]);
 
   return (
-    <ChallengeDraftContext.Provider value={{ draft, setDraft }}>
+    <ChallengeDraftContext.Provider
+      value={{ draft, setDraft, resetDraft: () => setDraft(emptyDraft) }}
+    >
       {children}
     </ChallengeDraftContext.Provider>
   );

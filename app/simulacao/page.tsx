@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import ThemeToggle from "../components/ThemeToggle";
 import { INVESTMENTS } from "../data/investments";
@@ -24,6 +25,7 @@ import { executeTradingDecision } from "../lib/tradingEngine";
 
 export default function SimulationPage() {
   const { draft, setDraft } = useChallengeDraft();
+  const router = useRouter();
   const [incomeModalOpen, setIncomeModalOpen] = useState(false);
   const simulation = draft.simulationState;
   const investments = useMemo(
@@ -130,14 +132,20 @@ export default function SimulationPage() {
               </Link>
               <button
                 type="button"
-                onClick={advanceTime}
-                disabled={isComplete || Boolean(simulation.pendingEvent)}
+                onClick={() => {
+                  if (isComplete) {
+                    router.push("/resultado");
+                  } else {
+                    advanceTime();
+                  }
+                }}
+                disabled={Boolean(simulation.pendingEvent)}
                 className="min-h-11 rounded-xl bg-emerald-400 px-5 text-sm font-semibold text-[#07111f] transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400"
               >
                 {snapshot.periodIndex === 0
                   ? "Começar jornada"
                   : isComplete
-                    ? "Jornada concluída"
+                    ? "Ver resultado da minha jornada"
                     : "Avançar no tempo"}
               </button>
             </div>

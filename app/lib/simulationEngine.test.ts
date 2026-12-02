@@ -8,6 +8,7 @@ import {
 } from "./simulationEngine";
 import { executeTradingDecision } from "./tradingEngine";
 import { createPeriodEvent } from "./eventEngine";
+import { createJourneyReport } from "./journeyReport";
 
 const investments = INVESTMENTS.slice(0, 12);
 const allocationsCents = Object.fromEntries(
@@ -294,4 +295,30 @@ test("100 seeded journeys remain finite and produce varied 10-year outcomes", ()
   assert.ok(negativePeriods > 0);
   assert.equal(negativeAssets, 0);
   assert.ok(statesWithDeterioration >= 0);
+});
+
+test("journey report is derived only from registered snapshots", () => {
+  const state = runFullJourney("result-report-test");
+  const reportInvestments = investments.map((investment) => ({
+    id: investment.id,
+    code: investment.code,
+    name: investment.name,
+    macroCategory: investment.macroCategory,
+  }));
+  const report = createJourneyReport({
+    state,
+    participantName: "Ana",
+    investments: reportInvestments,
+  });
+  const finalSnapshot = state.history.at(-1)!;
+  assert.equal(report.initialCapitalCents, state.initialCapitalCents);
+  assert.equal(report.finalPatrimonyCents, finalSnapshot.portfolioValueCents);
+  assert.equal(
+    report.resultCents,
+    finalSnapshot.portfolioValueCents - state.initialCapitalCents,
+  );
+  assert.equal(report.replay.length, state.history.length);
+  assert.equal(report.investments.length, investments.length);
+  assert.ok(Number.isFinite(report.drawdown.percent));
+  assert.ok(report.drawdown.percent <= 0);
 });
