@@ -3,6 +3,8 @@ import {
   type InvestmentMacroCategoryId,
 } from "./investment-categories";
 import type { Investment } from "../types/investment";
+import type { MarketEvent } from "../types/event";
+import type { InvestorDecision } from "../types/decision";
 
 export const SIMULATION_PERIODS = [
   { index: 0, label: "Dia 0", yearsFromStart: 0 },
@@ -36,6 +38,9 @@ export interface SimulatedAsset {
   valueCents: number;
   cumulativeIncomeCents: number;
   cumulativeDividendCents: number;
+  units: number;
+  averageCostCents: number;
+  simulatedPriceCents: number;
 }
 
 export interface AssetPeriodResult {
@@ -84,6 +89,10 @@ export interface SimulationState {
   initialAllocationsCents: Record<string, number>;
   history: SimulationSnapshot[];
   decisions: ReinvestmentDecision[];
+  investorDecisions: InvestorDecision[];
+  pendingEvent: MarketEvent | null;
+  transactionLockedPeriodIndex: number | null;
+  lastEvent: MarketEvent | null;
 }
 
 export interface IncomeOrigin {
@@ -369,6 +378,31 @@ function createInitialSnapshot(
     valueCents: roundNonNegative(allocationsCents[investment.id] ?? 0),
     cumulativeIncomeCents: 0,
     cumulativeDividendCents: 0,
+    units:
+      ["Ações", "FIIs", "ETFs", "BDRs", "Criptomoedas"].includes(
+        investment.subcategory,
+      )
+        ? investment.subcategory === "Criptomoedas"
+          ? Number(
+              (
+                roundNonNegative(allocationsCents[investment.id] ?? 0) /
+                100 /
+                investment.price
+              ).toFixed(4),
+            )
+          : Math.floor(
+              (roundNonNegative(allocationsCents[investment.id] ?? 0) /
+                100 /
+                investment.price),
+            )
+        : 0,
+    averageCostCents: roundNonNegative(
+      investment.subcategory === "Criptomoedas" ||
+        ["Ações", "FIIs", "ETFs", "BDRs"].includes(investment.subcategory)
+        ? investment.price * 100
+        : allocationsCents[investment.id] ?? 0,
+    ),
+    simulatedPriceCents: roundNonNegative(investment.price * 100),
   }));
   const investedValueCents = assets.reduce(
     (total, asset) => total + asset.valueCents,
@@ -436,6 +470,10 @@ export function createInitialSimulationState(
       ),
     ],
     decisions: [],
+    investorDecisions: [],
+    pendingEvent: null,
+    transactionLockedPeriodIndex: null,
+    lastEvent: null,
   };
 }
 
@@ -545,7 +583,26 @@ export function advanceSimulation(
   }
 
   const previous = state.history[state.history.length - 1];
-  const scenario = createEconomicScenario(state.seed, nextPeriodIndex);
+  const scenario = { ...createEconomicScenario(state.seed, nextPeriodIndex) };
+  if (state.lastEvent?.id === "juros-em-alta") {
+    scenario.interestRate = clamp(scenario.interestRate + 1.5, 4, 15);
+  } else if (state.lastEvent?.id === "recessao") {
+    scenario.economicGrowth = clamp(scenario.economicGrowth - 2.5, -6, 7);
+  } else if (state.lastEvent?.id === "expansao") {
+    scenario.economicGrowth = clamp(scenario.economicGrowth + 2.5, -6, 7);
+  } else if (state.lastEvent?.id === "inflacao") {
+    scenario.inflation = clamp(scenario.inflation + 2.5, 1, 9);
+  } else if (state.lastEvent?.id === "euforia") {
+    scenario.marketSentiment = clamp(scenario.marketSentiment + 0.8, -1, 1);
+  } else if (state.lastEvent?.id === "correcao") {
+    scenario.marketSentiment = clamp(scenario.marketSentiment - 0.8, -1, 1);
+  } else if (state.lastEvent?.id === "credito") {
+    scenario.interestRate = clamp(scenario.interestRate + 1, 4, 15);
+  } else if (state.lastEvent?.id === "crise-imobiliaria") {
+    scenario.realEstateActivity = clamp(scenario.realEstateActivity - 0.8, -1, 1);
+  } else if (state.lastEvent?.id === "recuperacao-imobiliaria") {
+    scenario.realEstateActivity = clamp(scenario.realEstateActivity + 0.8, -1, 1);
+  }
   const periodYears =
     SIMULATION_PERIODS[nextPeriodIndex].yearsFromStart -
     SIMULATION_PERIODS[state.currentPeriodIndex].yearsFromStart;
@@ -581,6 +638,35 @@ export function advanceSimulation(
     const previousAsset = previous.assets.find(
       (asset) => asset.investmentId === result.investmentId,
     );
+    const investment = investments.find(
+      (item) => item.id === result.investmentId,
+    );
+    const currentUnits =
+      previousAsset?.units ??
+      (investment?.subcategory === "Criptomoedas"
+        ? Number(
+            (
+              roundNonNegative(result.previousValueCents) /
+              100 /
+              (investment.price || 1)
+            ).toFixed(4),
+          )
+        : 0);
+    const isUnitAsset =
+      investment &&
+      ["Ações", "FIIs", "ETFs", "BDRs", "Criptomoedas"].includes(
+        investment.subcategory,
+      );
+    const simulatedPriceCents =
+      previousAsset?.simulatedPriceCents ??
+      roundNonNegative((investment?.price ?? 0) * 100);
+    const nextSimulatedPriceCents =
+      isUnitAsset && result.previousValueCents > 0
+        ? roundNonNegative(
+            simulatedPriceCents *
+              (1 + result.returnPercent / 100),
+          )
+        : simulatedPriceCents;
     return {
       investmentId: result.investmentId,
       valueCents: roundNonNegative(result.currentValueCents),
@@ -588,6 +674,11 @@ export function advanceSimulation(
         (previousAsset?.cumulativeIncomeCents ?? 0) + result.incomeCents,
       cumulativeDividendCents:
         (previousAsset?.cumulativeDividendCents ?? 0) + result.dividendCents,
+      units: currentUnits,
+      averageCostCents:
+        previousAsset?.averageCostCents ??
+        simulatedPriceCents,
+      simulatedPriceCents: Math.max(1, nextSimulatedPriceCents),
     };
   });
   const investedValueCents = assets.reduce(

@@ -6,6 +6,8 @@ import {
   applyReinvestment,
   createInitialSimulationState,
 } from "./simulationEngine";
+import { executeTradingDecision } from "./tradingEngine";
+import { createPeriodEvent } from "./eventEngine";
 
 const investments = INVESTMENTS.slice(0, 12);
 const allocationsCents = Object.fromEntries(
@@ -156,4 +158,95 @@ test("partial reinvestment never sends more than the available income", () => {
     investments,
   });
   assert.match(result.error ?? "", /ultrapassam os rendimentos disponíveis/i);
+});
+
+test("HOLD preserves positions and cash", () => {
+  const state = createInitialSimulationState(
+    "hold-test",
+    investments,
+    allocationsCents,
+    5_000_000,
+  );
+  const latest = state.history.at(-1)!;
+  const event = createPeriodEvent(state.seed, 1);
+  const result = executeTradingDecision(
+    state,
+    investments,
+    "HOLD",
+    [],
+    [],
+    "Decidi manter minha estratégia enquanto observo o cenário atual.",
+    event,
+    25,
+  );
+  assert.equal(result.error, null);
+  const next = result.state.history.at(-1)!;
+  assert.equal(next.cashCents, latest.cashCents);
+  assert.deepEqual(next.assets, latest.assets);
+});
+
+test("BUY reduces cash and updates average cost", () => {
+  const unitInvestments = INVESTMENTS.filter(
+    (investment) => investment.subcategory === "Ações",
+  ).slice(0, 1);
+  const state = createInitialSimulationState(
+    "buy-test",
+    unitInvestments,
+    { [unitInvestments[0].id]: 1_000_000 },
+    5_000_000,
+  );
+  const latest = state.history.at(-1)!;
+  const investment = unitInvestments[0];
+  const result = executeTradingDecision(
+    state,
+    unitInvestments,
+    "BUY",
+    [{ investmentId: investment.id, quantity: 1 }],
+    [],
+    "Quero reforçar a posição conforme minha estratégia atual.",
+    null,
+    25,
+  );
+  assert.equal(result.error, null);
+  const next = result.state.history.at(-1)!;
+  assert.ok(next.cashCents < latest.cashCents);
+  assert.ok(
+    (next.assets.find((asset) => asset.investmentId === investment.id)?.units ?? 0) >
+      (latest.assets.find((asset) => asset.investmentId === investment.id)?.units ?? 0),
+  );
+});
+
+test("SELL rejects quantities above the current position", () => {
+  const unitInvestments = INVESTMENTS.filter(
+    (investment) => investment.subcategory === "Ações",
+  ).slice(0, 1);
+  const state = createInitialSimulationState(
+    "sell-test",
+    unitInvestments,
+    { [unitInvestments[0].id]: 1_000_000 },
+    5_000_000,
+  );
+  const investment = unitInvestments[0];
+  const asset = state.history.at(-1)!.assets.find((item) => item.investmentId === investment.id)!;
+  const result = executeTradingDecision(
+    state,
+    unitInvestments,
+    "SELL",
+    [],
+    [{ investmentId: investment.id, quantity: asset.units + 100 }],
+    "Decidi reduzir a posição para revisar minha exposição.",
+    null,
+    25,
+  );
+  assert.match(result.error ?? "", /mais unidades/i);
+});
+
+test("same seed produces the same event sequence", () => {
+  const first = [1, 2, 3, 4, 5, 6].map((period) =>
+    createPeriodEvent("same-event-seed", period),
+  );
+  const second = [1, 2, 3, 4, 5, 6].map((period) =>
+    createPeriodEvent("same-event-seed", period),
+  );
+  assert.deepEqual(first, second);
 });

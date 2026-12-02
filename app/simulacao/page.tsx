@@ -16,6 +16,11 @@ import {
 import { formatCurrencyFromCents, formatPercentage } from "../lib/portfolio-allocation";
 import { isInvestmentProfile, INVESTMENT_PROFILE_RULES } from "../lib/investment-categories";
 import type { Investment } from "../types/investment";
+import type { MarketEvent } from "../types/event";
+import type { TradeOrder } from "../lib/tradingEngine";
+import type { InvestorDecision } from "../types/decision";
+import { createPeriodEvent } from "../lib/eventEngine";
+import { executeTradingDecision } from "../lib/tradingEngine";
 
 export default function SimulationPage() {
   const { draft, setDraft } = useChallengeDraft();
@@ -41,8 +46,15 @@ export default function SimulationPage() {
 
   function advanceTime() {
     if (!simulation || !draft.simulationState) return;
+    if (simulation.pendingEvent) return;
     const result = advanceSimulation(simulation, investments);
-    setDraft((current) => ({ ...current, simulationState: result.state }));
+    const event = createPeriodEvent(simulation.seed, result.state.currentPeriodIndex);
+    const nextState = {
+      ...result.state,
+      pendingEvent: event,
+      lastEvent: event,
+    };
+    setDraft((current) => ({ ...current, simulationState: nextState }));
   }
 
   if (!simulation || !snapshot) {
@@ -119,7 +131,7 @@ export default function SimulationPage() {
               <button
                 type="button"
                 onClick={advanceTime}
-                disabled={isComplete}
+                disabled={isComplete || Boolean(simulation.pendingEvent)}
                 className="min-h-11 rounded-xl bg-emerald-400 px-5 text-sm font-semibold text-[#07111f] transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400"
               >
                 {snapshot.periodIndex === 0
@@ -277,12 +289,44 @@ export default function SimulationPage() {
             </div>
           </section>
 
+          <InvestorJournal decisions={simulation.investorDecisions ?? []} />
+
           <footer className="mt-8 border-t border-white/[0.08] py-5 text-center text-[11px] leading-5 text-slate-500">
             Simulação 100% educacional com dados fictícios. Os resultados não
             representam garantia de desempenho futuro.
           </footer>
         </section>
       </div>
+      {simulation.pendingEvent && (
+        <EventDecisionModal
+          event={simulation.pendingEvent}
+          snapshot={snapshot}
+          investments={investments}
+          profile={isInvestmentProfile(draft.profile) ? draft.profile : null}
+          onConfirm={(type, buys, sells, justification) => {
+            const maximumPercent =
+              draft.profile && isInvestmentProfile(draft.profile)
+                ? INVESTMENT_PROFILE_RULES[draft.profile].maxAssetConcentrationPercent
+                : 20;
+            const result = executeTradingDecision(
+              simulation,
+              investments,
+              type,
+              buys,
+              sells,
+              justification,
+              simulation.pendingEvent,
+              maximumPercent,
+            );
+            if (result.error) return result.error;
+            setDraft((current) => ({
+              ...current,
+              simulationState: result.state,
+            }));
+            return null;
+          }}
+        />
+      )}
       {incomeModalOpen && (
         <ReinvestmentModal
           snapshot={snapshot}
@@ -529,6 +573,279 @@ function CompactValue({
       >
         {value}
       </p>
+    </div>
+  );
+}
+
+function EventDecisionModal({
+  event,
+  snapshot,
+  investments,
+  profile,
+  onConfirm,
+}: {
+  event: MarketEvent;
+  snapshot: SimulationSnapshot;
+  investments: Investment[];
+  profile: "conservador" | "moderado" | "arrojado" | null;
+  onConfirm: (
+    type: "BUY" | "SELL" | "HOLD" | "REBALANCE",
+    buys: TradeOrder[],
+    sells: TradeOrder[],
+    justification: string,
+  ) => string | null;
+}) {
+  void profile;
+  const [type, setType] = useState<"BUY" | "SELL" | "HOLD" | "REBALANCE">("HOLD");
+  const [buyId, setBuyId] = useState(investments[0]?.id ?? "");
+  const [sellId, setSellId] = useState(investments[0]?.id ?? "");
+  const [buyQuantity, setBuyQuantity] = useState("");
+  const [buyAmount, setBuyAmount] = useState("");
+  const [sellQuantity, setSellQuantity] = useState("");
+  const [sellAmount, setSellAmount] = useState("");
+  const [justification, setJustification] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const totalPurchasingPower =
+    snapshot.cashCents + (snapshot.availableIncomeCents ?? 0);
+
+  function confirm() {
+    const buyInvestment = investments.find((item) => item.id === buyId);
+    const sellInvestment = investments.find((item) => item.id === sellId);
+    const buys: TradeOrder[] =
+      type === "BUY" || type === "REBALANCE"
+        ? buyInvestment
+          ? [{
+              investmentId: buyId,
+              quantity: Number(buyQuantity) || 0,
+              amountCents: Math.round(
+                (Number(buyAmount.replace(",", ".")) || 0) * 100,
+              ),
+            }]
+          : []
+        : [];
+    const sells: TradeOrder[] =
+      type === "SELL" || type === "REBALANCE"
+        ? sellInvestment
+          ? [{
+              investmentId: sellId,
+              quantity: Number(sellQuantity) || 0,
+              amountCents: Math.round(
+                (Number(sellAmount.replace(",", ".")) || 0) * 100,
+              ),
+            }]
+          : []
+        : [];
+    const resultError = onConfirm(type, buys, sells, justification);
+    setError(resultError);
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#020812]/85 p-0 backdrop-blur-sm sm:items-center sm:p-5">
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="event-title"
+        className="max-h-[94vh] w-full max-w-3xl overflow-y-auto rounded-t-3xl border border-white/10 bg-[#0a1726] p-5 shadow-2xl sm:rounded-3xl sm:p-7"
+      >
+        <p className="text-[10px] font-semibold tracking-[0.18em] text-emerald-300">
+          EVENTO DE MERCADO
+        </p>
+        <p className="mt-1 text-xs text-slate-400">Período: {event.periodLabel}</p>
+        <h2 id="event-title" className="mt-2 text-xl font-semibold text-white">
+          {event.title}
+        </h2>
+        <p className="mt-2 text-sm leading-6 text-slate-300">{event.description}</p>
+
+        <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {[
+            ["Patrimônio atual", formatCurrencyFromCents(snapshot.portfolioValueCents)],
+            ["Variação do período", `${snapshot.variationPercent >= 0 ? "+" : ""}${formatPercentage(snapshot.variationPercent)}`],
+            ["Caixa disponível", formatCurrencyFromCents(snapshot.cashCents)],
+            ["Rendimentos disponíveis", formatCurrencyFromCents(snapshot.availableIncomeCents ?? 0)],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-xl border border-white/[0.08] bg-[#081321]/70 p-3">
+              <p className="text-[10px] text-slate-500">{label}</p>
+              <p className="mt-1 text-xs font-semibold text-white">{value}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {(["HOLD", "BUY", "SELL", "REBALANCE"] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              onClick={() => setType(option)}
+              className={`min-h-11 rounded-xl border px-3 text-xs font-semibold ${
+                type === option
+                  ? "border-emerald-300/40 bg-emerald-300/10 text-emerald-200"
+                  : "border-white/[0.08] text-slate-300"
+              }`}
+            >
+              {option === "HOLD"
+                ? "Manter posições"
+                : option === "BUY"
+                  ? "Comprar"
+                  : option === "SELL"
+                    ? "Vender"
+                    : "Rebalancear"}
+            </button>
+          ))}
+        </div>
+
+        {(type === "BUY" || type === "REBALANCE") && (
+          <TradeFields
+            title="Compra"
+            investmentId={buyId}
+            setInvestmentId={setBuyId}
+            investments={investments}
+            snapshot={snapshot}
+            quantity={buyQuantity}
+            setQuantity={setBuyQuantity}
+            amount={buyAmount}
+            setAmount={setBuyAmount}
+            availableCents={totalPurchasingPower}
+            isBuy
+          />
+        )}
+        {(type === "SELL" || type === "REBALANCE") && (
+          <TradeFields
+            title="Venda"
+            investmentId={sellId}
+            setInvestmentId={setSellId}
+            investments={investments}
+            snapshot={snapshot}
+            quantity={sellQuantity}
+            setQuantity={setSellQuantity}
+            amount={sellAmount}
+            setAmount={setSellAmount}
+            isBuy={false}
+          />
+        )}
+
+        <label className="mt-5 block text-xs font-medium text-slate-300">
+          Por que você tomou essa decisão?
+          <textarea
+            value={justification}
+            onChange={(event) => setJustification(event.target.value)}
+            minLength={20}
+            rows={3}
+            placeholder="Escreva pelo menos 20 caracteres..."
+            className="mt-2 w-full resize-none rounded-xl border border-white/10 bg-[#081321] px-3 py-3 text-sm text-white outline-none"
+          />
+          <span className="mt-1 block text-[10px] text-slate-500">
+            {justification.trim().length}/20 caracteres mínimos
+          </span>
+        </label>
+
+        {error && (
+          <p className="mt-4 rounded-xl border border-amber-300/20 bg-amber-300/[0.04] p-3 text-xs text-amber-200">
+            {error}
+          </p>
+        )}
+
+        <div className="mt-5 flex justify-end">
+          <button
+            type="button"
+            onClick={confirm}
+            disabled={justification.trim().length < 20}
+            className="min-h-11 rounded-xl bg-emerald-400 px-5 text-sm font-semibold text-[#07111f] disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400"
+          >
+            Confirmar decisão
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function TradeFields({
+  title,
+  investmentId,
+  setInvestmentId,
+  investments,
+  snapshot,
+  quantity,
+  setQuantity,
+  amount,
+  setAmount,
+  availableCents,
+  isBuy,
+}: {
+  title: string;
+  investmentId: string;
+  setInvestmentId: (value: string) => void;
+  investments: Investment[];
+  snapshot: SimulationSnapshot;
+  quantity: string;
+  setQuantity: (value: string) => void;
+  amount: string;
+  setAmount: (value: string) => void;
+  availableCents?: number;
+  isBuy: boolean;
+}) {
+  const investment = investments.find((item) => item.id === investmentId);
+  const asset = snapshot.assets.find((item) => item.investmentId === investmentId);
+  const unitAsset =
+    investment &&
+    ["Ações", "FIIs", "ETFs", "BDRs", "Criptomoedas"].includes(
+      investment.subcategory,
+    );
+  const priceCents = asset?.simulatedPriceCents ?? 0;
+  return (
+    <div className="mt-4 rounded-xl border border-white/[0.08] p-4">
+      <p className="text-xs font-semibold text-slate-200">{title}</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <label className="text-[10px] text-slate-500">
+          Ativo
+          <select
+            value={investmentId}
+            onChange={(event) => setInvestmentId(event.target.value)}
+            className="mt-2 w-full rounded-lg border border-white/10 bg-[#081321] px-3 py-2.5 text-xs text-white"
+          >
+            {investments.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.code} · {item.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {unitAsset ? (
+          <label className="text-[10px] text-slate-500">
+            Quantidade
+            <input
+              type="number"
+              min="0"
+              step={investment?.subcategory === "Criptomoedas" ? "0.0001" : "1"}
+              value={quantity}
+              onChange={(event) => setQuantity(event.target.value)}
+              className="mt-2 w-full rounded-lg border border-white/10 bg-[#081321] px-3 py-2.5 text-xs text-white"
+            />
+          </label>
+        ) : (
+          <label className="text-[10px] text-slate-500">
+            Valor em reais
+            <input
+              type="text"
+              inputMode="decimal"
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+              className="mt-2 w-full rounded-lg border border-white/10 bg-[#081321] px-3 py-2.5 text-xs text-white"
+            />
+          </label>
+        )}
+      </div>
+      {investment && (
+        <p className="mt-3 text-[10px] text-slate-500">
+          Preço atual: {formatCurrencyFromCents(priceCents)}
+          {isBuy && availableCents !== undefined
+            ? ` · Caixa e rendimentos disponíveis: ${formatCurrencyFromCents(availableCents)}`
+            : asset
+              ? ` · Quantidade atual: ${asset.units}`
+              : ""}
+        </p>
+      )}
     </div>
   );
 }
@@ -836,6 +1153,65 @@ function PeriodSummary({
           valueClass="text-rose-300"
         />
       </div>
+    </section>
+  );
+}
+
+function InvestorJournal({
+  decisions,
+}: {
+  decisions: InvestorDecision[];
+}) {
+  return (
+    <section className="mt-8">
+      <SectionHeading
+        eyebrow="JORNADA"
+        title="Diário do Investidor"
+        description="Decisões registradas durante os eventos da simulação."
+      />
+      {decisions.length === 0 ? (
+        <div className="mt-4 rounded-2xl border border-white/[0.08] bg-[#0c1929]/70 p-4 text-xs text-slate-500">
+          Nenhuma decisão registrada ainda.
+        </div>
+      ) : (
+        <ol className="mt-4 space-y-3">
+          {[...decisions].reverse().map((decision) => (
+            <li
+              key={decision.id}
+              className="rounded-2xl border border-white/[0.08] bg-[#0c1929]/70 p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-[10px] font-semibold text-emerald-300">
+                    {decision.periodLabel}
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-white">
+                    {decision.eventTitle ?? "Decisão da jornada"} · {decision.type}
+                  </p>
+                </div>
+                <p className="text-[10px] text-slate-500">
+                  Caixa: {formatCurrencyFromCents(decision.cashCents)}
+                </p>
+              </div>
+              <p className="mt-3 text-xs leading-5 text-slate-300">
+                {decision.justification}
+              </p>
+              {decision.trades.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {decision.trades.map((trade, index) => (
+                    <span
+                      key={`${trade.investmentId}-${index}`}
+                      className="rounded-lg border border-white/[0.08] px-2 py-1 text-[10px] text-slate-400"
+                    >
+                      {trade.type} · {trade.code} · {formatCurrencyFromCents(trade.valueCents)}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
     </section>
   );
 }
