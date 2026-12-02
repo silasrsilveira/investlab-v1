@@ -9,6 +9,7 @@ import {
 import { executeTradingDecision } from "./tradingEngine";
 import { createPeriodEvent } from "./eventEngine";
 import { createJourneyReport } from "./journeyReport";
+import { createEducationalReference } from "./educationalReferenceEngine";
 
 const investments = INVESTMENTS.slice(0, 12);
 const allocationsCents = Object.fromEntries(
@@ -299,15 +300,11 @@ test("100 seeded journeys remain finite and produce varied 10-year outcomes", ()
 
 test("journey report is derived only from registered snapshots", () => {
   const state = runFullJourney("result-report-test");
-  const reportInvestments = investments.map((investment) => ({
-    id: investment.id,
-    code: investment.code,
-    name: investment.name,
-    macroCategory: investment.macroCategory,
-  }));
+  const reportInvestments = investments;
   const report = createJourneyReport({
     state,
     participantName: "Ana",
+    profile: "moderado",
     investments: reportInvestments,
   });
   const finalSnapshot = state.history.at(-1)!;
@@ -321,4 +318,22 @@ test("journey report is derived only from registered snapshots", () => {
   assert.equal(report.investments.length, investments.length);
   assert.ok(Number.isFinite(report.drawdown.percent));
   assert.ok(report.drawdown.percent <= 0);
+});
+
+test("educational reference uses only the supplied snapshot", () => {
+  const state = runFullJourney("reference-test");
+  const snapshot = state.history[1];
+  const reference = createEducationalReference({
+    snapshot,
+    profile: "conservador",
+    event: null,
+    decision: null,
+    reinvestment: null,
+    investments,
+    initialCapitalCents: state.initialCapitalCents,
+  });
+  assert.ok(reference.contextSummary.length > 20);
+  assert.ok(reference.referenceText.length > 20);
+  assert.equal(reference.dimensions.length, 6);
+  assert.doesNotMatch(reference.contextSummary, /10 anos|falência futura|patrimônio final/i);
 });

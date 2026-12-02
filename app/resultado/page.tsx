@@ -17,14 +17,7 @@ export default function ResultPage() {
     () =>
       draft.selectedInvestmentIds.flatMap((id) => {
         const investment = INVESTMENTS.find((item) => item.id === id);
-        return investment
-          ? [{
-              id: investment.id,
-              code: investment.code,
-              name: investment.name,
-              macroCategory: investment.macroCategory,
-            }]
-          : [];
+        return investment ? [investment] : [];
       }),
     [draft.selectedInvestmentIds],
   );
@@ -33,9 +26,10 @@ export default function ResultPage() {
     return createJourneyReport({
       state: draft.simulationState,
       participantName: draft.name,
+      profile: draft.profile,
       investments,
     });
-  }, [draft.name, draft.simulationState, investments]);
+  }, [draft.name, draft.profile, draft.simulationState, investments]);
 
   if (!draft.simulationState || !report) {
     return (
@@ -419,7 +413,33 @@ function Fact({ value }: { value: string }) {
   );
 }
 
+function ReplayCard({
+  title,
+  accent = false,
+  children,
+}: {
+  title: string;
+  accent?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={`rounded-xl border p-3 text-xs leading-5 text-slate-300 ${
+        accent
+          ? "border-emerald-300/20 bg-emerald-300/[0.04]"
+          : "border-white/[0.07] bg-[#081321]/50"
+      }`}
+    >
+      <p className={`text-[10px] font-semibold ${accent ? "text-emerald-200" : "text-slate-400"}`}>
+        {title}
+      </p>
+      <div className="mt-2">{children}</div>
+    </div>
+  );
+}
+
 function Replay({ report }: { report: ReturnType<typeof createJourneyReport>["replay"] }) {
+  const [openStep, setOpenStep] = useState<number | null>(null);
   return (
     <div className="mt-4 space-y-4">
       {report.map((step, index) => (
@@ -429,45 +449,118 @@ function Replay({ report }: { report: ReturnType<typeof createJourneyReport>["re
           )}
           <span className="absolute left-0 top-1 size-[15px] rounded-full border-2 border-emerald-300 bg-[#07111f]" />
           <div className="rounded-xl border border-white/[0.08] bg-[#0c1929]/70 p-4">
-            <div className="flex flex-wrap justify-between gap-2">
-              <p className="text-xs font-semibold text-emerald-200">{step.snapshot.periodLabel}</p>
-              <p className="text-xs font-semibold text-white">
+            <button
+              type="button"
+              onClick={() =>
+                setOpenStep(
+                  openStep === step.snapshot.periodIndex
+                    ? null
+                    : step.snapshot.periodIndex,
+                )
+              }
+              className="flex w-full flex-wrap items-center justify-between gap-2 text-left"
+            >
+              <span>
+                <span className="block text-xs font-semibold text-emerald-200">
+                  {step.snapshot.periodLabel}
+                </span>
+                {step.event && (
+                  <span className="mt-1 block text-[10px] text-slate-400">
+                    {step.event.title}
+                  </span>
+                )}
+              </span>
+              <span className="text-xs font-semibold text-white">
                 Patrimônio: {formatCurrencyFromCents(step.snapshot.portfolioValueCents)}
-              </p>
-            </div>
+                <span className="ml-3 text-slate-500">
+                  {openStep === step.snapshot.periodIndex ? "−" : "+"}
+                </span>
+              </span>
+            </button>
             {step.snapshot.periodIndex === 0 && step.initialDistribution.length > 0 && (
-              <p className="mt-2 text-[10px] leading-5 text-slate-500">
+              <p className="mt-3 text-[10px] leading-5 text-slate-500">
                 Carteira inicial:{" "}
                 {step.initialDistribution
                   .map((item) => `${item.name} · ${formatCurrencyFromCents(item.cents)}`)
                   .join(" · ")}
               </p>
             )}
-            {step.event && (
-              <div className="mt-3 rounded-lg border border-amber-300/15 bg-amber-300/[0.04] p-3">
-                <p className="text-xs font-semibold text-amber-200">{step.event.title}</p>
-                <p className="mt-1 text-[10px] leading-5 text-slate-400">{step.event.description}</p>
+            {openStep === step.snapshot.periodIndex && (
+              <div className="mt-4 grid gap-3">
+                <ReplayCard title="Contexto do momento">
+                  <p>{step.educationalReference.contextSummary}</p>
+                  {step.snapshot.availableIncomeCents > 0 && (
+                    <p className="mt-2">
+                      Rendimentos disponíveis: {formatCurrencyFromCents(step.snapshot.availableIncomeCents)}.
+                    </p>
+                  )}
+                </ReplayCard>
+
+                <ReplayCard title="O que você fez">
+                  {step.decision ? (
+                    <div>
+                      <p>
+                        {step.decision.type === "HOLD"
+                          ? "Você decidiu não alterar sua carteira."
+                          : `${step.decision.type} · ${step.decision.trades.length} operação${step.decision.trades.length === 1 ? "" : "ões"}.`}
+                      </p>
+                      {step.decision.trades.map((trade, tradeIndex) => (
+                        <p key={`${trade.investmentId}-${trade.type}-${tradeIndex}`} className="mt-1">
+                          {trade.type === "BUY" ? "Compra" : "Venda"} · {trade.code} ·{" "}
+                          {trade.quantity > 0 ? `${trade.quantity} unidades · ` : ""}
+                          {formatCurrencyFromCents(trade.priceCents)} por unidade ·{" "}
+                          {formatCurrencyFromCents(trade.valueCents)}
+                        </p>
+                      ))}
+                    </div>
+                  ) : (
+                    <p>Nenhuma decisão foi registrada neste período.</p>
+                  )}
+                  {step.reinvestment && (
+                    <p className="mt-2">
+                      Rendimentos disponíveis: {formatCurrencyFromCents(step.reinvestment.availableCents)}.{" "}
+                      Reinvestimento: {formatCurrencyFromCents(step.reinvestment.reinvestedCents)}.{" "}
+                      Mantido em caixa: {formatCurrencyFromCents(step.reinvestment.sentToCashCents)}.
+                    </p>
+                  )}
+                </ReplayCard>
+
+                <ReplayCard title="Sua justificativa">
+                  <p>
+                    {step.decision?.justification.trim()
+                      ? step.decision.justification
+                      : "Nenhuma justificativa foi registrada."}
+                  </p>
+                </ReplayCard>
+
+                <ReplayCard title="Referência educacional" accent>
+                  <p>{step.educationalReference.referenceText}</p>
+                  <p className="mt-2 text-[10px] text-slate-500">
+                    {step.educationalReference.cautionText}
+                  </p>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    {step.educationalReference.dimensions.map((dimension) => (
+                      <div key={dimension.label} className="rounded-lg border border-white/[0.07] p-2">
+                        <p className="text-[10px] font-semibold text-slate-300">
+                          {dimension.label} · {dimension.level}
+                        </p>
+                        <p className="mt-1 text-[10px] leading-4 text-slate-500">
+                          {dimension.detail}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </ReplayCard>
+
+                {step.nextSnapshot && (
+                  <ReplayCard title="O que aconteceu depois">
+                    <p>
+                      Patrimônio: {formatCurrencyFromCents(step.snapshot.portfolioValueCents)} →{" "}
+                      {formatCurrencyFromCents(step.nextSnapshot.portfolioValueCents)}.
+                    </p>
+                  </ReplayCard>
+                )}
               </div>
-            )}
-            {step.decision && (
-              <div className="mt-3">
-                <p className="text-[10px] font-semibold text-slate-400">O que você fez</p>
-                <p className="mt-1 text-xs text-slate-300">
-                  {step.decision.type} · {step.decision.justification}
-                </p>
-              </div>
-            )}
-            {step.reinvestment && (
-              <p className="mt-2 text-[10px] text-slate-400">
-                Reinvestimento: {formatCurrencyFromCents(step.reinvestment.reinvestedCents)} · Caixa: {formatCurrencyFromCents(step.reinvestment.sentToCashCents)}
-              </p>
-            )}
-            {step.nextSnapshot && (
-              <p className="mt-3 text-[10px] text-slate-500">
-                O que aconteceu depois: patrimônio foi de{" "}
-                {formatCurrencyFromCents(step.snapshot.portfolioValueCents)} para{" "}
-                {formatCurrencyFromCents(step.nextSnapshot.portfolioValueCents)}.
-              </p>
             )}
           </div>
         </article>

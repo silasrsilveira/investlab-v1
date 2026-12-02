@@ -1,6 +1,7 @@
 import { INVESTMENT_MACRO_CATEGORIES } from "./investment-categories";
 import type { CategoryReport, JourneyReport, ReportInput } from "../types/report";
 import type { MarketEvent } from "../types/event";
+import { createEducationalReference } from "./educationalReferenceEngine";
 
 function statusFromState(state: string): "Ativo" | "Recuperação" | "Default" | "Falência" | "Liquidação" {
   if (state === "RECOVERING") return "Recuperação";
@@ -11,7 +12,7 @@ function statusFromState(state: string): "Ativo" | "Recuperação" | "Default" |
 }
 
 export function createJourneyReport(input: ReportInput): JourneyReport {
-  const { state, participantName, investments } = input;
+  const { state, participantName, profile, investments } = input;
   const history = state.history;
   const initial = history[0];
   const final = history[history.length - 1];
@@ -288,6 +289,15 @@ export function createJourneyReport(input: ReportInput): JourneyReport {
       nextSnapshot: history[index + 1] ?? null,
       event: eventDecision,
       initialDistribution,
+      educationalReference: createEducationalReference({
+        snapshot,
+        profile,
+        event: eventDecision,
+        decision,
+        reinvestment,
+        investments,
+        initialCapitalCents: state.initialCapitalCents,
+      }),
     };
   });
 

@@ -2,6 +2,7 @@ import type { InvestorDecision } from "./decision";
 import type { InvestmentMacroCategoryId } from "../lib/investment-categories";
 import type { MarketEvent } from "./event";
 import type { ReinvestmentDecision, SimulationSnapshot, SimulationState } from "../lib/simulationEngine";
+import type { Investment } from "./investment";
 
 export interface CategoryReport {
   id: InvestmentMacroCategoryId | "cash";
@@ -53,6 +54,20 @@ export interface ReplayStep {
   nextSnapshot: SimulationSnapshot | null;
   event: MarketEvent | null;
   initialDistribution: Array<{ name: string; cents: number }>;
+  educationalReference: EducationalReference;
+}
+
+export interface EducationalDimension {
+  label: "Diversificação" | "Gestão de risco" | "Liquidez" | "Concentração" | "Coerência com o perfil" | "Análise de fundamentos";
+  level: "Coerente" | "Atenção" | "Maior exposição";
+  detail: string;
+}
+
+export interface EducationalReference {
+  contextSummary: string;
+  referenceText: string;
+  cautionText: string;
+  dimensions: EducationalDimension[];
 }
 
 export interface JourneyReport {
@@ -95,10 +110,6 @@ export interface JourneyReport {
 export interface ReportInput {
   state: SimulationState;
   participantName: string;
-  investments: Array<{
-    id: string;
-    code: string;
-    name: string;
-    macroCategory: InvestmentMacroCategoryId;
-  }>;
+  profile?: string;
+  investments: Investment[];
 }
