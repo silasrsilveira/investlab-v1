@@ -56,6 +56,21 @@ export interface Investment {
   summary: InvestmentMetric[];
   details: InvestmentDetailsSection[];
   hasLiquidity?: boolean;
+  internalCharacteristics?: {
+    volatility: number;
+    interestRateSensitivity: number;
+    inflationSensitivity: number;
+    economicGrowthSensitivity: number;
+    marketSentimentSensitivity: number;
+    liquiditySensitivity: number;
+    creditRiskSensitivity: number;
+    governanceRisk: number;
+    sectorRisk: number;
+    incomeStability: number;
+    recoveryPotential: number;
+    distressProbability: number;
+    valuationPressure: number;
+  };
 }
 
 export function getInvestmentComparisonGroup(investment: Investment): string {

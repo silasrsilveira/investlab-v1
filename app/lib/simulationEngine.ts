@@ -63,6 +63,7 @@ export interface SimulationSnapshot {
   portfolioValueCents: number;
   investedValueCents: number;
   cashCents: number;
+  availableIncomeCents: number;
   incomeReceivedCents: number;
   dividendReceivedCents: number;
   cumulativeIncomeCents: number;
@@ -72,6 +73,7 @@ export interface SimulationSnapshot {
   assets: SimulatedAsset[];
   categories: SimulationCategoryValue[];
   periodResults: AssetPeriodResult[];
+  incomeOrigins: IncomeOrigin[];
 }
 
 export interface SimulationState {
@@ -81,6 +83,33 @@ export interface SimulationState {
   initialCapitalCents: number;
   initialAllocationsCents: Record<string, number>;
   history: SimulationSnapshot[];
+  decisions: ReinvestmentDecision[];
+}
+
+export interface IncomeOrigin {
+  investmentId: string;
+  investmentName: string;
+  investmentCode: string;
+  type: "Dividendos" | "Rendimentos" | "Juros" | "Aluguéis";
+  amountCents: number;
+  periodLabel: string;
+}
+
+export interface ReinvestmentDestination {
+  investmentId: string;
+  amountCents: number;
+  units: number;
+  priceCents: number;
+}
+
+export interface ReinvestmentDecision {
+  periodIndex: number;
+  periodLabel: string;
+  type: "Manter em caixa" | "Reinvestir integralmente" | "Reinvestir parcialmente";
+  availableCents: number;
+  reinvestedCents: number;
+  sentToCashCents: number;
+  destinations: ReinvestmentDestination[];
 }
 
 export interface SimulationAdvanceResult {
@@ -170,10 +199,10 @@ export function deriveInvestmentCharacteristics(
     fixedIncomeType = "pre-fixed";
   }
 
-  const volatility = Math.max(
-    0,
-    parseFirstNumber(getDetailValue(investment, "Volatilidade")),
-  );
+  const internal = investment.internalCharacteristics;
+  const volatility = internal?.volatility
+    ? internal.volatility * 100
+    : Math.max(0, parseFirstNumber(getDetailValue(investment, "Volatilidade")));
 
   return {
     debtRatio,
@@ -352,6 +381,7 @@ function createInitialSnapshot(
     portfolioValueCents: investedValueCents + cashCents,
     investedValueCents,
     cashCents,
+    availableIncomeCents: 0,
     incomeReceivedCents: 0,
     dividendReceivedCents: 0,
     cumulativeIncomeCents: 0,
@@ -374,6 +404,7 @@ function createInitialSnapshot(
       changePercent: 0,
     })),
     periodResults: [],
+    incomeOrigins: [],
   };
 }
 
@@ -404,6 +435,7 @@ export function createInitialSimulationState(
         safeInitialCapital,
       ),
     ],
+    decisions: [],
   };
 }
 
@@ -563,10 +595,13 @@ export function advanceSimulation(
     0,
   );
   const cashCents = roundNonNegative(
-    previous.cashCents +
-      (state.reinvestDividend ? 0 : periodIncomeCents),
+    previous.cashCents,
   );
-  const portfolioValueCents = investedValueCents + cashCents;
+  const availableIncomeCents = roundNonNegative(
+    (previous.availableIncomeCents ?? 0) + periodIncomeCents,
+  );
+  const portfolioValueCents =
+    investedValueCents + cashCents + availableIncomeCents;
   const variationCents = portfolioValueCents - previous.portfolioValueCents;
   const categories = INVESTMENT_MACRO_CATEGORIES.map((category) => {
     const categoryAssets = assets.filter((asset) =>
@@ -599,6 +634,7 @@ export function advanceSimulation(
     portfolioValueCents,
     investedValueCents,
     cashCents,
+    availableIncomeCents,
     incomeReceivedCents: periodIncomeCents,
     dividendReceivedCents: periodDividendCents,
     cumulativeIncomeCents: previous.cumulativeIncomeCents + periodIncomeCents,
@@ -612,6 +648,33 @@ export function advanceSimulation(
     assets,
     categories,
     periodResults: results,
+    incomeOrigins: [
+      ...(previous.incomeOrigins ?? []),
+      ...results
+        .filter((result) => result.incomeCents > 0)
+        .flatMap((result) => {
+        const investment = investments.find(
+          (item) => item.id === result.investmentId,
+        );
+        if (!investment) return [];
+        const type: IncomeOrigin["type"] =
+          investment.subcategory === "Ações"
+            ? "Dividendos"
+            : investment.subcategory === "FIIs"
+              ? "Rendimentos"
+              : investment.subcategory === "Imóveis"
+                ? "Aluguéis"
+                : "Juros";
+        return [{
+          investmentId: investment.id,
+          investmentName: investment.name,
+          investmentCode: investment.code,
+          type,
+          amountCents: result.incomeCents,
+          periodLabel: SIMULATION_PERIODS[nextPeriodIndex].label,
+        }];
+        }),
+    ],
   };
   const nextState: SimulationState = {
     ...state,
@@ -653,4 +716,189 @@ export function getCategoryNames(): Record<InvestmentMacroCategoryId, string> {
   return Object.fromEntries(
     INVESTMENT_MACRO_CATEGORIES.map(({ id, name }) => [id, name]),
   ) as Record<InvestmentMacroCategoryId, string>;
+}
+
+export interface ReinvestmentInput {
+  mode: "cash" | "full" | "partial";
+  partialReinvestCents?: number;
+  destinations: Array<{
+    investmentId: string;
+    amountCents: number;
+  }>;
+  profileMaximumPercent: number;
+  investments: Investment[];
+}
+
+export interface ReinvestmentResult {
+  state: SimulationState;
+  error: string | null;
+}
+
+export function applyReinvestment(
+  state: SimulationState,
+  input: ReinvestmentInput,
+): ReinvestmentResult {
+  const latest = state.history[state.history.length - 1];
+  const availableCents = latest.availableIncomeCents ?? 0;
+  if (availableCents <= 0) {
+    return { state, error: "Não há rendimentos disponíveis." };
+  }
+
+  const reinvestedCents =
+    input.mode === "cash"
+      ? 0
+      : input.mode === "full"
+        ? availableCents
+        : Math.max(0, Math.round(input.partialReinvestCents ?? 0));
+
+  if (reinvestedCents < 0 || reinvestedCents > availableCents) {
+    return {
+      state,
+      error: "Os valores destinados ultrapassam os rendimentos disponíveis.",
+    };
+  }
+
+  const destinationTotal = input.destinations.reduce(
+    (total, destination) => total + Math.max(0, destination.amountCents),
+    0,
+  );
+  if (destinationTotal !== reinvestedCents && reinvestedCents > 0) {
+    return {
+      state,
+      error: "Os destinos escolhidos devem totalizar o valor reinvestido.",
+    };
+  }
+
+  const maximumPerAssetCents = Math.floor(
+    (state.initialCapitalCents * input.profileMaximumPercent) / 100,
+  );
+  const assets = latest.assets.map((asset) => {
+    return { ...asset, valueCents: asset.valueCents };
+  });
+
+  const destinations: ReinvestmentDestination[] = [];
+  for (const destinationInput of input.destinations) {
+    if (destinationInput.amountCents <= 0) continue;
+    const investment = input.investments.find(
+      (item) => item.id === destinationInput.investmentId,
+    );
+    if (!investment) {
+      return { state, error: "Investimento de destino não encontrado." };
+    }
+    const asset = assets.find((item) => item.investmentId === investment.id);
+    const nextValueCents =
+      (asset?.valueCents ?? 0) + destinationInput.amountCents;
+    if (nextValueCents > maximumPerAssetCents) {
+      return {
+        state,
+        error: "Limite de concentração atingido neste investimento.",
+      };
+    }
+
+    const minimumCents = getMinimumInvestmentCentsForReinvestment(investment);
+    if (
+      destinationInput.amountCents > 0 &&
+      destinationInput.amountCents < minimumCents
+    ) {
+      return {
+        state,
+        error: `A aplicação adicional mínima é ${minimumCents / 100} reais.`,
+      };
+    }
+
+    const unitSubcategories = [
+      "Ações",
+      "FIIs",
+      "ETFs",
+      "BDRs",
+      "Criptomoedas",
+    ];
+    const priceCents =
+      investment.subcategory === "Criptomoedas" ||
+      investment.subcategory === "Ações" ||
+      investment.subcategory === "FIIs" ||
+      investment.subcategory === "ETFs" ||
+      investment.subcategory === "BDRs"
+        ? Math.round(investment.price * 100)
+        : 0;
+    const isIntegerUnits = unitSubcategories.includes(investment.subcategory);
+    const units =
+      priceCents > 0
+        ? isIntegerUnits
+          ? investment.subcategory === "Criptomoedas"
+            ? Number((destinationInput.amountCents / priceCents).toFixed(4))
+            : Math.floor(destinationInput.amountCents / priceCents)
+          : 0
+        : 0;
+    const usedCents =
+      units > 0 && priceCents > 0 ? units * priceCents : destinationInput.amountCents;
+    const remainingCents = destinationInput.amountCents - usedCents;
+    if (remainingCents < 0) {
+      return { state, error: "Saldo insuficiente para a compra." };
+    }
+
+    if (asset) asset.valueCents = (asset.valueCents ?? 0) + usedCents;
+    destinations.push({
+      investmentId: investment.id,
+      amountCents: usedCents,
+      units,
+      priceCents,
+    });
+    void remainingCents;
+  }
+
+  const finalReinvestedCents = destinations.reduce(
+    (total, destination) => total + destination.amountCents,
+    0,
+  );
+  const finalSentToCashCents =
+    availableCents - finalReinvestedCents;
+  const newCashCents = roundNonNegative(
+    latest.cashCents + finalSentToCashCents,
+  );
+  const investedValueCents = assets.reduce(
+    (total, asset) => total + asset.valueCents,
+    0,
+  );
+  const snapshot: SimulationSnapshot = {
+    ...latest,
+    cashCents: newCashCents,
+    availableIncomeCents: 0,
+    investedValueCents,
+    portfolioValueCents: investedValueCents + newCashCents,
+    assets,
+    incomeOrigins: [],
+  };
+  const decision: ReinvestmentDecision = {
+    periodIndex: latest.periodIndex,
+    periodLabel: latest.periodLabel,
+    type:
+      input.mode === "cash"
+        ? "Manter em caixa"
+        : input.mode === "full"
+          ? "Reinvestir integralmente"
+          : "Reinvestir parcialmente",
+    availableCents,
+    reinvestedCents: finalReinvestedCents,
+    sentToCashCents: finalSentToCashCents,
+    destinations,
+  };
+  return {
+    state: {
+      ...state,
+      history: [...state.history.slice(0, -1), snapshot],
+      decisions: [...(state.decisions ?? []), decision],
+    },
+    error: null,
+  };
+}
+
+function getMinimumInvestmentCentsForReinvestment(investment: Investment): number {
+  const minimum = investment.details
+    .flatMap((section) => section.fields)
+    .find((field) => field.label === "Valor mínimo");
+  if (!minimum) return 0;
+  const match = minimum.value.match(/-?\d+(?:[.,]\d+)?/);
+  if (!match) return 0;
+  return Math.round(Number(match[0].replace(",", ".")) * 100);
 }

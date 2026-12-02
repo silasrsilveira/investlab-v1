@@ -43,17 +43,27 @@ const fixedIncomeSeeds = [
     ["TD-FIC-31", "Tesouro Horizonte 2031", 1248.35, undefined, undefined, true],
     ["TD-IPC-35", "Tesouro Caminhos 2035", 2876.1, undefined, undefined, false],
     ["TD-PRE-29", "Tesouro Aurora 2029", 963.42, undefined, undefined, true],
+    ["TD-SOL-27", "Tesouro Solário 2027", 1104.18, undefined, undefined, true],
+    ["TD-IPB-38", "Tesouro Íptero 2038", 3521.6, undefined, undefined, false],
   ]),
   ...seeds("fixedIncome", INVESTMENT_SUBCATEGORIES.cdb, [
     ["CDB-NVA-27", "CDB Nuvem Azul 2027", 1000, undefined, undefined, true],
     ["CDB-ORB-30", "CDB Órbita 2030", 1000, undefined, undefined, false],
     ["CDB-VIA-28", "CDB Via Serena 2028", 1000, undefined, undefined, true],
+    ["CDB-ANT-29", "CDB Antares 2029", 1000, undefined, undefined, true],
+    ["CDB-BRZ-31", "CDB Brasília Serena 2031", 1000, undefined, undefined, false],
+    ["CDB-CIR-26", "CDB Círculo 2026", 1000, undefined, undefined, true],
+    ["CDB-VAL-33", "CDB Vale Leste 2033", 1000, undefined, undefined, false],
   ]),
   ...seeds("fixedIncome", INVESTMENT_SUBCATEGORIES.lciAndLca, [
     ["LCI-ALV-28", "LCI Alvorada 2028", 1000, undefined, "LCI", false],
     ["LCI-CER-30", "LCI Cerrado 2030", 1000, undefined, "LCI", true],
+    ["LCI-NOR-32", "LCI Norte Sereno 2032", 1000, undefined, "LCI", false],
+    ["LCI-PRA-34", "LCI Prata Clara 2034", 1000, undefined, "LCI", true],
     ["LCA-VER-29", "LCA Vereda 2029", 1000, undefined, "LCA", false],
     ["LCA-SOL-31", "LCA Sol Nascente 2031", 1000, undefined, "LCA", true],
+    ["LCA-FLOR-33", "LCA Flor do Campo 2033", 1000, undefined, "LCA", false],
+    ["LCA-VAL-35", "LCA Vale Azul 2035", 1000, undefined, "LCA", true],
   ]),
   ...seeds("fixedIncome", INVESTMENT_SUBCATEGORIES.savings, [
     ["POU-SIM-01", "Poupança Simulada", 1, undefined, undefined, true],
@@ -61,15 +71,24 @@ const fixedIncomeSeeds = [
   ...seeds("fixedIncome", INVESTMENT_SUBCATEGORIES.privateCredit, [
     ["LC-RIO-28", "Letra Comercial Rio Claro 2028", 1000, undefined, "LC", false],
     ["LC-EST-29", "Letra Comercial Estação 2029", 1000, undefined, "LC", false],
+    ["LC-MAR-31", "Letra Comercial Maré Lenta 2031", 1000, undefined, "LC", false],
     ["LF-ALT-32", "Letra Financeira Altitude 2032", 1000, undefined, "LF", false],
     ["LF-PLN-34", "Letra Financeira Planalto 2034", 1000, undefined, "LF", false],
+    ["LF-NVA-36", "Letra Financeira Nova Estrada 2036", 1000, undefined, "LF", false],
     ["CRI-MAR-30", "CRI Maré Alta 2030", 1000, undefined, "CRI", false],
     ["CRI-VAL-33", "CRI Vale Sereno 2033", 1000, undefined, "CRI", false],
+    ["CRI-LUM-28", "CRI Lumen Fictício 2028", 1000, undefined, "CRI", false],
+    ["CRI-PRA-35", "CRI Prados Reais 2035", 1000, undefined, "CRI", false],
     ["CRA-TOR-29", "CRA Terra Dourada 2029", 1000, undefined, "CRA", false],
     ["CRA-CAM-31", "CRA Campo Vivo 2031", 1000, undefined, "CRA", false],
+    ["CRA-ALA-33", "CRA Alameda Verde 2033", 1000, undefined, "CRA", false],
+    ["CRA-SAF-36", "CRA Safra Clara 2036", 1000, undefined, "CRA", false],
     ["DEB-ARC-30", "Debênture Arco Norte 2030", 1000, undefined, "Debêntures", false],
     ["DEB-BRI-32", "Debênture Brisa Sul 2032", 1000, undefined, "Debêntures", false],
     ["DEB-LUM-35", "Debênture Lume Central 2035", 1000, undefined, "Debêntures", false],
+    ["DEB-NOR-27", "Debênture Norte Vivo 2027", 1000, undefined, "Debêntures", false],
+    ["DEB-ORI-34", "Debênture Oriente 2034", 1000, undefined, "Debêntures", false],
+    ["DEB-PON-38", "Debênture Ponte Azul 2038", 1000, undefined, "Debêntures", false],
   ]),
 ];
 
@@ -83,6 +102,18 @@ const variableIncomeSeeds = [
     ["FARO3", "Farol do Campo", 23.91, "Agronegócio"],
     ["GUME3", "Gume Materiais", 9.84, "Materiais"],
     ["HUMA3", "Humana Educação", 31.26, "Educação"],
+    ["VITA3", "Vitale Saúde", 55.48, "Saúde"],
+    ["PORT3", "Porto Áureo", 14.36, "Construção"],
+    ["FINA3", "Finanza Serviços", 38.92, "Serviços financeiros"],
+    ["TELA3", "Tela Conectiva", 21.74, "Telecomunicações"],
+    ["MINA3", "Mina Leste", 47.63, "Mineração fictícia"],
+    ["TRIL3", "Trilha Transportes", 19.28, "Transporte"],
+    ["SANA3", "Sanara Água", 33.57, "Saneamento"],
+    ["NOVA3", "Nova Safra", 16.44, "Agronegócio"],
+    ["INDU3", "Indústria Serena", 26.82, "Indústria"],
+    ["VARE3", "Varejo Horizonte", 11.95, "Varejo"],
+    ["MOVA3", "Mova Engenharia", 8.71, "Construção"],
+    ["ORBE3", "Orbe Serviços", 29.15, "Serviços"],
   ]),
   ...seeds("variableIncome", INVESTMENT_SUBCATEGORIES.realEstateFunds, [
     ["FII-ALTO11", "Fundo Altos do Vale", 96.4, "Logística"],
@@ -91,18 +122,32 @@ const variableIncomeSeeds = [
     ["FII-DUNA11", "Fundo Dunas Comerciais", 112.6, "Renda urbana"],
     ["FII-ESTA11", "Fundo Estação Central", 91.3, "Logística"],
     ["FII-FONTE11", "Fundo Fonte Clara", 102.84, "Híbrido"],
+    ["FII-LAGO11", "Fundo Lago Azul", 73.25, "Residencial"],
+    ["FII-MONT11", "Fundo Monte Verde", 119.4, "Agronegócio imobiliário"],
+    ["FII-NOVA11", "Fundo Nova Praça", 64.91, "Varejo"],
+    ["FII-PRAIA11", "Fundo Praia Norte", 81.72, "Hospitalar"],
+    ["FII-RIO11", "Fundo Rio Vivo", 94.38, "Galpões"],
+    ["FII-SERRA11", "Fundo Serra Central", 107.18, "Híbrido"],
   ]),
   ...seeds("variableIncome", INVESTMENT_SUBCATEGORIES.etfs, [
     ["ETF-BASE11", "Índice Base Ampla", 113.72, "Mercado amplo"],
     ["ETF-CRES11", "Índice Crescer", 87.6, "Empresas em expansão"],
     ["ETF-ENER11", "Índice Energia Futura", 126.48, "Energia"],
     ["ETF-MIST11", "Índice Mistura Global", 98.35, "Diversificado"],
+    ["ETF-AGRO11", "Índice Agro Futuro", 92.18, "Agronegócio"],
+    ["ETF-INFRA11", "Índice Infraestrutura", 78.64, "Infraestrutura"],
+    ["ETF-TELC11", "Índice Telecom", 69.27, "Telecomunicações"],
+    ["ETF-TEC11", "Índice Tecnologia", 134.52, "Tecnologia"],
   ]),
   ...seeds("variableIncome", INVESTMENT_SUBCATEGORIES.bdrs, [
     ["BDR-ALTA34", "Norte Digital BDR", 43.18, "Tecnologia"],
     ["BDR-BELA34", "Vale Lunar BDR", 71.9, "Consumo"],
     ["BDR-CORA34", "Cora Biociências BDR", 56.44, "Saúde"],
     ["BDR-DORA34", "Dorama Sistemas BDR", 32.67, "Tecnologia"],
+    ["BDR-FOGO34", "Fogo Digital BDR", 48.22, "Energia"],
+    ["BDR-GIGA34", "Gigante Verde BDR", 83.15, "Indústria"],
+    ["BDR-HALO34", "Halo Comércio BDR", 27.36, "Varejo"],
+    ["BDR-JADE34", "Jade Educação BDR", 62.08, "Educação"],
   ]),
 ];
 
@@ -113,12 +158,19 @@ const fundsAndAlternativeSeeds = [
     ["FUN-CORR", "Fundo Correnteza", 112.3, "Renda fixa"],
     ["FUN-DUNA", "Fundo Dunas", 104.68, "Cambial"],
     ["FUN-ESTR", "Fundo Estrato", 91.15, "Multimercado"],
+    ["FUN-FARO", "Fundo Farol", 73.42, "Infraestrutura"],
+    ["FUN-GIRO", "Fundo Giro", 118.26, "Ações"],
+    ["FUN-HARM", "Fundo Harmonia", 102.71, "Balanceado"],
+    ["FUN-LUME", "Fundo Lumen", 89.34, "Crédito"],
+    ["FUN-MAPA", "Fundo Mapa", 96.58, "Global"],
   ]),
   ...seeds("fundsAndAlternatives", INVESTMENT_SUBCATEGORIES.privatePension, [
     ["PRE-ALVA", "Plano Alvorada", 1, "Previdência aberta"],
     ["PRE-BRUM", "Plano Bruma", 1, "Previdência aberta"],
     ["PRE-CEDR", "Plano Cedro", 1, "Previdência aberta"],
     ["PRE-DORA", "Plano Dourado", 1, "Previdência aberta"],
+    ["PRE-ELVA", "Plano Elvara", 1, "Previdência aberta"],
+    ["PRE-FARO", "Plano Farol", 1, "Previdência aberta"],
   ]),
   ...seeds("fundsAndAlternatives", INVESTMENT_SUBCATEGORIES.cryptocurrencies, [
     ["CRIP-AURI", "Auri", 18.42, "Projeto descentralizado"],
@@ -126,12 +178,17 @@ const fundsAndAlternativeSeeds = [
     ["CRIP-CIRA", "Cira", 126.8, "Protocolo de dados"],
     ["CRIP-DOMO", "Domo", 0.84, "Rede de pagamentos"],
     ["CRIP-ELIO", "Élio", 42.16, "Protocolo de registro"],
+    ["CRIP-FAVA", "Fava", 7.92, "Infraestrutura digital"],
+    ["CRIP-GALO", "Galo", 0.013, "Comunidade simulada"],
+    ["CRIP-HERA", "Hera", 234.18, "Protocolo ambiental"],
   ]),
   ...seeds("fundsAndAlternatives", INVESTMENT_SUBCATEGORIES.realEstate, [
     ["IMV-ALTO", "Residencial Alto do Lago", 385000, "Vila das Fontes"],
     ["IMV-BELA", "Sala Bela Aurora", 248000, "Jardim das Nuvens"],
     ["IMV-CORA", "Casa Cora do Vale", 512000, "Costa Serena"],
     ["IMV-DUNA", "Loja Dunas do Centro", 319000, "Porto das Pedras"],
+    ["IMV-ESTA", "Galpão Estação Sul", 446000, "Distrito Industrial Fictício"],
+    ["IMV-FONTE", "Clínica Fonte Viva", 625000, "Vale da Saúde"],
   ]),
 ];
 
@@ -368,10 +425,40 @@ function detailsFor(seed: InvestmentSeed, index: number) {
 
 export const INVESTMENTS: Investment[] = allSeeds.map((seed, index) => {
   const generated = detailsFor(seed, index);
+  const n = index + 1;
+  const subcategory = seed.subcategory;
+  const isFixed = seed.macroCategory === "fixedIncome";
+  const isStocks = subcategory === INVESTMENT_SUBCATEGORIES.stocks;
+  const isFunds = subcategory === INVESTMENT_SUBCATEGORIES.realEstateFunds;
+  const isCrypto = subcategory === INVESTMENT_SUBCATEGORIES.cryptocurrencies;
+  const internalCharacteristics = {
+    volatility: isCrypto
+      ? 0.72 + (n % 5) * 0.04
+      : isStocks
+        ? 0.35 + (n % 7) * 0.06
+        : isFunds
+          ? 0.28 + (n % 5) * 0.05
+          : isFixed
+            ? 0.08 + (n % 4) * 0.04
+            : 0.18 + (n % 6) * 0.04,
+    interestRateSensitivity: isFixed ? 0.35 + (n % 6) * 0.09 : isStocks ? 0.18 + (n % 5) * 0.06 : 0.3,
+    inflationSensitivity: isStocks ? 0.25 + (n % 6) * 0.08 : isFixed ? 0.45 : 0.35,
+    economicGrowthSensitivity: isStocks ? 0.35 + (n % 7) * 0.07 : isFunds ? 0.45 : 0.28,
+    marketSentimentSensitivity: isCrypto ? 0.9 : isStocks ? 0.45 + (n % 5) * 0.08 : 0.35,
+    liquiditySensitivity: seed.hasLiquidity === false ? 0.55 + (n % 4) * 0.08 : 0.18,
+    creditRiskSensitivity: isFixed ? 0.22 + (n % 7) * 0.08 : 0.12,
+    governanceRisk: isStocks ? 0.12 + (n % 8) * 0.05 : isCrypto ? 0.5 + (n % 4) * 0.08 : 0.18,
+    sectorRisk: 0.15 + (n % 7) * 0.07,
+    incomeStability: isFixed ? 0.68 + (n % 4) * 0.07 : isFunds ? 0.35 + (n % 5) * 0.09 : 0.45,
+    recoveryPotential: 0.2 + (n % 8) * 0.09,
+    distressProbability: isCrypto ? 0.38 + (n % 4) * 0.06 : isStocks ? 0.12 + (n % 7) * 0.05 : 0.08,
+    valuationPressure: 0.18 + (n % 9) * 0.07,
+  };
   return {
     ...seed,
     summary: generated.summary,
     details: generated.details,
+    internalCharacteristics,
   };
 });
 

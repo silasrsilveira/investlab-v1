@@ -3,6 +3,8 @@
 import {
   createContext,
   useContext,
+  useEffect,
+  useRef,
   useState,
   type Dispatch,
   type ReactNode,
@@ -34,6 +36,8 @@ const emptyDraft: ChallengeDraft = {
   simulationState: null,
 };
 
+const CHALLENGE_DRAFT_STORAGE_KEY = "investlab-challenge-draft";
+
 const ChallengeDraftContext = createContext<{
   draft: ChallengeDraft;
   setDraft: Dispatch<SetStateAction<ChallengeDraft>>;
@@ -41,6 +45,30 @@ const ChallengeDraftContext = createContext<{
 
 export function ChallengeDraftProvider({ children }: { children: ReactNode }) {
   const [draft, setDraft] = useState(emptyDraft);
+  const hydratedRef = useRef(false);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      try {
+        const saved = window.localStorage.getItem(CHALLENGE_DRAFT_STORAGE_KEY);
+        if (saved) {
+          setDraft(JSON.parse(saved) as ChallengeDraft);
+        }
+      } catch {
+        window.localStorage.removeItem(CHALLENGE_DRAFT_STORAGE_KEY);
+      }
+      hydratedRef.current = true;
+    }, 0);
+    return () => window.clearTimeout(timeoutId);
+  }, []);
+
+  useEffect(() => {
+    if (!hydratedRef.current) return;
+    window.localStorage.setItem(
+      CHALLENGE_DRAFT_STORAGE_KEY,
+      JSON.stringify(draft),
+    );
+  }, [draft]);
 
   return (
     <ChallengeDraftContext.Provider value={{ draft, setDraft }}>

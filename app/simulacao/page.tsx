@@ -1,20 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import ThemeToggle from "../components/ThemeToggle";
 import { INVESTMENTS } from "../data/investments";
 import { useChallengeDraft } from "../lib/challenge-draft";
 import {
   advanceSimulation,
+  applyReinvestment,
   getLargestPeriodContributions,
   SIMULATION_PERIODS,
+  type ReinvestmentInput,
   type SimulationSnapshot,
 } from "../lib/simulationEngine";
 import { formatCurrencyFromCents, formatPercentage } from "../lib/portfolio-allocation";
+import { isInvestmentProfile, INVESTMENT_PROFILE_RULES } from "../lib/investment-categories";
+import type { Investment } from "../types/investment";
 
 export default function SimulationPage() {
   const { draft, setDraft } = useChallengeDraft();
+  const [incomeModalOpen, setIncomeModalOpen] = useState(false);
   const simulation = draft.simulationState;
   const investments = useMemo(
     () =>
@@ -177,6 +182,11 @@ export default function SimulationPage() {
             />
           </section>
 
+          <IncomeCenter
+            snapshot={snapshot}
+            onOpen={() => setIncomeModalOpen(true)}
+          />
+
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#0c1929]/80 px-4 py-3">
             <span className="text-xs text-slate-400">Período atual</span>
             <span className="text-sm font-semibold text-white">
@@ -273,6 +283,34 @@ export default function SimulationPage() {
           </footer>
         </section>
       </div>
+      {incomeModalOpen && (
+        <ReinvestmentModal
+          snapshot={snapshot}
+          investments={investments}
+          profile={isInvestmentProfile(draft.profile) ? draft.profile : null}
+          onClose={() => setIncomeModalOpen(false)}
+          onConfirm={(input) => {
+            if (!simulation) {
+              return { state: null, error: "A simulação não está disponível." };
+            }
+            const profileMaximumPercent = draft.profile && isInvestmentProfile(draft.profile)
+              ? INVESTMENT_PROFILE_RULES[draft.profile].maxAssetConcentrationPercent
+              : 20;
+            const result = applyReinvestment(simulation, {
+              ...input,
+              profileMaximumPercent,
+              investments,
+            });
+            if (result.error) return result;
+            setDraft((current) => ({
+              ...current,
+              simulationState: result.state,
+            }));
+            setIncomeModalOpen(false);
+            return result;
+          }}
+        />
+      )}
     </main>
   );
 }
@@ -491,6 +529,248 @@ function CompactValue({
       >
         {value}
       </p>
+    </div>
+  );
+}
+
+function IncomeCenter({
+  snapshot,
+  onOpen,
+}: {
+  snapshot: SimulationSnapshot;
+  onOpen: () => void;
+}) {
+  const availableCents = snapshot.availableIncomeCents ?? 0;
+  return (
+    <section className="mt-5 rounded-2xl border border-emerald-300/15 bg-emerald-300/[0.04] p-4 sm:flex sm:items-center sm:justify-between sm:gap-5">
+      <div className="min-w-0">
+        <p className="text-[10px] font-semibold tracking-[0.16em] text-emerald-300">
+          RENDIMENTOS DISPONÍVEIS
+        </p>
+        <p className="mt-1 text-xl font-semibold text-white">
+          {formatCurrencyFromCents(availableCents)}
+        </p>
+        {availableCents > 0 ? (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {snapshot.incomeOrigins.map((origin) => (
+              <span
+                key={`${origin.investmentId}-${origin.periodLabel}`}
+                className="rounded-lg border border-white/[0.08] bg-[#081321]/60 px-2 py-1 text-[10px] text-slate-300"
+              >
+                {origin.investmentCode} · {origin.type} · {formatCurrencyFromCents(origin.amountCents)}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-2 text-xs text-slate-400">
+            Os próximos rendimentos serão apresentados aqui.
+          </p>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={onOpen}
+        disabled={availableCents <= 0}
+        className="mt-4 min-h-11 w-full rounded-xl border border-emerald-300/30 px-4 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-300/10 disabled:cursor-not-allowed disabled:border-white/10 disabled:text-slate-500 sm:mt-0 sm:w-auto"
+      >
+        Decidir destino dos rendimentos
+      </button>
+    </section>
+  );
+}
+
+function ReinvestmentModal({
+  snapshot,
+  investments,
+  profile,
+  onClose,
+  onConfirm,
+}: {
+  snapshot: SimulationSnapshot;
+  investments: Investment[];
+  profile: "conservador" | "moderado" | "arrojado" | null;
+  onClose: () => void;
+  onConfirm: (
+    input: Omit<ReinvestmentInput, "profileMaximumPercent" | "investments">,
+  ) => { state: unknown; error: string | null };
+}) {
+  void profile;
+  const availableCents = snapshot.availableIncomeCents ?? 0;
+  const [mode, setMode] = useState<"cash" | "full" | "partial">("cash");
+  const [partialCents, setPartialCents] = useState(0);
+  const [destinations, setDestinations] = useState<Record<string, number>>({});
+  const [error, setError] = useState<string | null>(null);
+
+  const reinvestedCents =
+    mode === "full"
+      ? availableCents
+      : mode === "partial"
+        ? partialCents
+        : 0;
+  const destinationTotal = Object.values(destinations).reduce(
+    (total, amount) => total + amount,
+    0,
+  );
+
+  function setDestination(investmentId: string, value: string) {
+    const cleaned = value.replace(/[^\d]/g, "");
+    setDestinations((current) => ({
+      ...current,
+      [investmentId]: Math.max(0, Number(cleaned) * 100),
+    }));
+  }
+
+  function confirm() {
+    const inputDestinations =
+      mode === "cash"
+        ? []
+        : Object.entries(destinations)
+            .filter(([, amount]) => amount > 0)
+            .map(([investmentId, amountCents]) => ({
+              investmentId,
+              amountCents,
+            }));
+    const result = onConfirm({
+      mode,
+      partialReinvestCents: partialCents,
+      destinations: inputDestinations,
+    });
+    if (result.error) setError(result.error);
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#020812]/80 p-0 backdrop-blur-sm sm:items-center sm:p-5">
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="reinvestment-title"
+        className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-t-3xl border border-white/10 bg-[#0a1726] p-5 shadow-2xl sm:rounded-3xl sm:p-7"
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-[10px] font-semibold tracking-[0.18em] text-emerald-300">
+              RENDIMENTOS DISPONÍVEIS
+            </p>
+            <h2 id="reinvestment-title" className="mt-1 text-lg font-semibold text-white">
+              Decidir destino dos rendimentos
+            </h2>
+          </div>
+          <button type="button" onClick={onClose} className="size-9 rounded-lg border border-white/10 text-slate-400">
+            ×
+          </button>
+        </div>
+
+        <div className="mt-5 rounded-xl border border-white/[0.08] bg-[#081321]/70 p-4">
+          <p className="text-[10px] text-slate-500">Valor disponível</p>
+          <p className="mt-1 text-xl font-semibold text-white">
+            {formatCurrencyFromCents(availableCents)}
+          </p>
+        </div>
+
+        <div className="mt-4 grid gap-2 sm:grid-cols-3">
+          {([
+            ["cash", "Manter em caixa"],
+            ["full", "Reinvestir"],
+            ["partial", "Reinvestir parcialmente"],
+          ] as const).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setMode(value)}
+              className={`min-h-12 rounded-xl border px-3 text-xs font-semibold ${
+                mode === value
+                  ? "border-emerald-300/40 bg-emerald-300/10 text-emerald-200"
+                  : "border-white/[0.08] text-slate-300"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {mode === "partial" && (
+          <label className="mt-4 block text-xs text-slate-400">
+            Valor a reinvestir
+            <input
+              type="number"
+              min="0"
+              max={availableCents / 100}
+              step="0.01"
+              value={partialCents / 100 || ""}
+              onChange={(event) =>
+                setPartialCents(
+                  Math.round(Math.max(0, Number(event.target.value) || 0) * 100),
+                )
+              }
+              className="mt-2 w-full rounded-xl border border-white/10 bg-[#081321] px-3 py-3 text-sm text-white outline-none"
+            />
+          </label>
+        )}
+
+        {mode !== "cash" && (
+          <div className="mt-5">
+            <p className="text-xs font-semibold text-slate-200">Destino dos investimentos</p>
+            <div className="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1">
+              {investments.map((investment) => {
+                const asset = snapshot.assets.find((item) => item.investmentId === investment.id);
+                const currentCents = asset?.valueCents ?? 0;
+                const percent = snapshot.portfolioValueCents > 0
+                  ? (currentCents / snapshot.portfolioValueCents) * 100
+                  : 0;
+                return (
+                  <label key={investment.id} className="grid gap-2 rounded-xl border border-white/[0.08] p-3 sm:grid-cols-[minmax(0,1fr)_120px] sm:items-center">
+                    <span>
+                      <span className="block text-xs font-semibold text-slate-200">
+                        {investment.name} · {investment.code}
+                      </span>
+                      <span className="mt-1 block text-[10px] text-slate-500">
+                        Valor atual {formatCurrencyFromCents(currentCents)} · {formatPercentage(percent)}
+                      </span>
+                    </span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={
+                        destinations[investment.id]
+                          ? (destinations[investment.id] / 100).toFixed(2)
+                          : ""
+                      }
+                      onChange={(event) => setDestination(investment.id, event.target.value)}
+                      placeholder="R$ 0,00"
+                      className="w-full rounded-lg border border-white/10 bg-[#081321] px-3 py-2 text-xs text-white outline-none"
+                    />
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {error && (
+          <p className="mt-4 rounded-xl border border-amber-300/20 bg-amber-300/[0.04] p-3 text-xs text-amber-200">
+            {error}
+          </p>
+        )}
+
+        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" onClick={onClose} className="min-h-10 rounded-lg border border-white/10 px-4 text-xs font-semibold text-slate-300">
+            Voltar e editar
+          </button>
+          <button
+            type="button"
+            onClick={confirm}
+            disabled={
+              mode !== "cash" &&
+              (reinvestedCents <= 0 ||
+                destinationTotal !== reinvestedCents ||
+                reinvestedCents > availableCents)
+            }
+            className="min-h-10 rounded-lg bg-emerald-400 px-4 text-xs font-semibold text-[#07111f] disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400"
+          >
+            Confirmar decisão
+          </button>
+        </div>
+      </section>
     </div>
   );
 }
