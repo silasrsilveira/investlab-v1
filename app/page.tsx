@@ -1,31 +1,39 @@
-const investments = [
+const investmentGroups = [
   {
-    name: "Ações",
-    detail: "Participe do crescimento de empresas",
-    symbol: "↗",
-    color: "text-sky-300",
-    background: "bg-sky-400/10",
-  },
-  {
-    name: "FIIs",
-    detail: "Invista no mercado imobiliário",
-    symbol: "⌂",
-    color: "text-violet-300",
-    background: "bg-violet-400/10",
-  },
-  {
-    name: "Renda Fixa",
-    detail: "Explore opções mais previsíveis",
+    name: "RENDA FIXA",
+    description:
+      "Explore investimentos com diferentes características de rentabilidade, prazo, liquidez e risco.",
+    subcategories: [
+      "Tesouro Direto",
+      "CDB",
+      "LCI/LCA",
+      "Poupança",
+      "Crédito Privado",
+    ],
     symbol: "▤",
     color: "text-emerald-300",
     background: "bg-emerald-400/10",
+    border: "hover:border-emerald-300/25",
   },
   {
-    name: "LCI / LCA",
-    detail: "Conheça o crédito imobiliário e do agro",
+    name: "RENDA VARIÁVEL",
+    description:
+      "Conheça ativos sujeitos às oscilações do mercado e analise seus indicadores antes de decidir.",
+    subcategories: ["Ações", "FIIs", "ETFs", "BDRs"],
+    symbol: "↗",
+    color: "text-sky-300",
+    background: "bg-sky-400/10",
+    border: "hover:border-sky-300/25",
+  },
+  {
+    name: "FUNDOS E ALTERNATIVOS",
+    description:
+      "Explore outras formas de diversificação e construção de patrimônio.",
+    subcategories: ["Fundos", "Previdência", "Criptomoedas", "Imóveis"],
     symbol: "◇",
     color: "text-amber-300",
     background: "bg-amber-400/10",
+    border: "hover:border-amber-300/25",
   },
 ];
 
@@ -82,7 +90,7 @@ export default function Home() {
 
             <div className="mt-9 flex flex-col gap-4 sm:flex-row sm:items-center">
               <a
-                href="#ativos"
+                href="/desafio"
                 className="group inline-flex min-h-14 items-center justify-center gap-3 rounded-xl bg-emerald-400 px-7 text-base font-semibold text-[#07111f] shadow-xl shadow-emerald-500/15 transition hover:-translate-y-0.5 hover:bg-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300"
               >
                 Começar desafio
@@ -189,24 +197,26 @@ export default function Home() {
         </section>
 
         <section id="ativos" className="relative border-t border-white/[0.08] py-8 sm:py-10">
-          <div className="mb-5 flex flex-col gap-1 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
+          <div className="mb-5 flex flex-col gap-1 sm:mb-6">
             <div>
-              <h2 className="text-sm font-semibold text-white sm:text-base">Explore seus primeiros investimentos</h2>
-              <p className="mt-1 text-xs text-slate-500 sm:text-sm">Conheça diferentes caminhos para construir sua carteira.</p>
+              <h2 className="text-base font-semibold text-white sm:text-lg">Explore o universo dos investimentos</h2>
+              <p className="mt-1 text-xs text-slate-500 sm:text-sm">Conheça diferentes caminhos para construir uma carteira de acordo com seu perfil.</p>
             </div>
-            <span className="hidden text-xs text-slate-500 sm:block">4 categorias para descobrir</span>
           </div>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {investments.map((investment) => (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {investmentGroups.map((group) => (
               <div
-                key={investment.name}
-                className="group rounded-2xl border border-white/[0.08] bg-white/[0.035] p-4 transition hover:-translate-y-0.5 hover:border-white/[0.15] hover:bg-white/[0.055] sm:p-5"
+                key={group.name}
+                className={`group rounded-2xl border border-white/[0.08] bg-white/[0.035] p-5 transition hover:-translate-y-0.5 ${group.border} hover:bg-white/[0.055] sm:p-6 sm:last:col-span-2 sm:last:w-1/2 sm:last:justify-self-center xl:last:col-span-1 xl:last:w-auto`}
               >
-                <div className={`flex size-10 items-center justify-center rounded-xl text-xl ${investment.background} ${investment.color}`} aria-hidden="true">
-                  {investment.symbol}
+                <div className={`flex size-11 items-center justify-center rounded-xl text-xl ${group.background} ${group.color}`} aria-hidden="true">
+                  {group.symbol}
                 </div>
-                <h3 className="mt-4 text-sm font-semibold text-slate-100 sm:text-base">{investment.name}</h3>
-                <p className="mt-1 text-xs leading-5 text-slate-500">{investment.detail}</p>
+                <h3 className="mt-4 text-sm font-semibold tracking-wide text-slate-100 sm:text-base">{group.name}</h3>
+                <p className="mt-2 text-xs leading-5 text-slate-400 sm:text-sm sm:leading-6">{group.description}</p>
+                <p className="mt-4 border-t border-white/[0.06] pt-3 text-[11px] leading-5 text-slate-500 sm:text-xs">
+                  {group.subcategories.join(" • ")}
+                </p>
               </div>
             ))}
           </div>
