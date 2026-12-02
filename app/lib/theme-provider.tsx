@@ -24,7 +24,9 @@ function getThemeFromRoot(): Theme {
 }
 
 function applyTheme(theme: Theme) {
-  document.documentElement.classList.toggle("theme-light", theme === "light");
+  const isLight = theme === "light";
+  document.documentElement.classList.toggle("theme-light", isLight);
+  document.documentElement.style.colorScheme = isLight ? "light" : "dark";
 }
 
 function getThemeSnapshot(): Theme {

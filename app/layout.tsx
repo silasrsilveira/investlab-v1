@@ -25,20 +25,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <head>
-        <Script id="investlab-theme-init" strategy="beforeInteractive">
-          {`try {
-            const theme =
-              window.localStorage.getItem("investlab-theme") === "light"
-                ? "light"
-                : "dark";
-            document.documentElement.classList.toggle(
-              "theme-light",
-              theme === "light",
-            );
-          } catch {
-            document.documentElement.classList.remove("theme-light");
-          }`}
-        </Script>
+        <Script
+          id="investlab-theme-init"
+          src="/investlab-theme-init.js"
+          strategy="beforeInteractive"
+        />
       </head>
       <body className="min-h-full flex flex-col">
         <ThemeProvider>
