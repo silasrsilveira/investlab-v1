@@ -1,36 +1,159 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# InvestLab
 
-## Getting Started
+InvestLab é uma plataforma web educacional e gamificada para simulação de investimentos.
 
-First, run the development server:
+O projeto foi criado para proporcionar uma experiência prática de educação financeira, permitindo que o participante monte uma carteira fictícia, analise diferentes investimentos, enfrente cenários econômicos e acompanhe as consequências de suas decisões ao longo do tempo.
+
+## Objetivo
+
+O InvestLab foi desenvolvido com finalidade exclusivamente educacional.
+
+O participante pode:
+
+- definir seu perfil;
+- receber uma missão de investimento;
+- analisar ativos fictícios;
+- selecionar investimentos;
+- montar sua carteira;
+- distribuir seu capital;
+- manter dinheiro em caixa;
+- acompanhar rendimentos;
+- reinvestir recursos;
+- enfrentar crises e eventos econômicos;
+- comprar, vender, manter ou rebalancear posições;
+- acompanhar a carteira ao longo do tempo;
+- receber um relatório final;
+- revisar suas decisões;
+- receber referências educacionais;
+- visualizar seu Score do Investidor.
+
+## Categorias
+
+### Renda Fixa
+
+- Tesouro Direto
+- CDB
+- LCI e LCA
+- Poupança
+- LC
+- LF
+- CRI
+- CRA
+- Debêntures
+
+### Renda Variável
+
+- Ações
+- FIIs
+- ETFs
+- BDRs
+
+### Fundos e Alternativos
+
+- Fundos de Investimento
+- Previdência Privada
+- Criptomoedas
+- Imóveis
+
+## Simulação
+
+Os ativos, empresas, instituições, preços, indicadores e eventos apresentados no InvestLab são fictícios.
+
+A simulação pode incluir:
+
+- crescimento econômico;
+- recessões;
+- inflação;
+- mudanças de juros;
+- crises de crédito;
+- crises imobiliárias;
+- eventos corporativos;
+- redução de dividendos;
+- recuperação de empresas;
+- defaults;
+- falências fictícias;
+- períodos de alta e queda do mercado.
+
+O participante precisa tomar decisões sem conhecer antecipadamente os acontecimentos futuros.
+
+## Jornada
+
+O fluxo principal é:
+
+Perfil
+→ Missão
+→ Mercado
+→ Seleção de ativos
+→ Montagem da carteira
+→ Simulação
+→ Eventos
+→ Decisões
+→ Relatório
+→ Score
+
+## Score do Investidor
+
+O resultado financeiro não é o único elemento considerado.
+
+O InvestLab também considera aspectos educacionais como:
+
+- diversificação;
+- gestão de risco;
+- coerência com o perfil;
+- utilização de caixa;
+- decisões durante eventos;
+- justificativas;
+- reinvestimento;
+- resultado ajustado ao risco.
+
+## Tecnologias
+
+- Next.js
+- React
+- TypeScript
+- Tailwind CSS
+- Git
+- GitHub
+
+## Executando localmente
+
+Instale as dependências:
+
+```bash
+npm install
+```
+
+Execute o ambiente de desenvolvimento:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Depois abra:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+http://localhost:3000
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Para validar a aplicação:
 
-## Learn More
+```bash
+npm run lint
+npm run build
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Aviso
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+O InvestLab é uma ferramenta de educação financeira.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Todos os ativos, empresas, instituições, indicadores, cenários e resultados são fictícios.
 
-## Deploy on Vercel
+O conteúdo apresentado não constitui recomendação, oferta ou indicação de compra ou venda de investimentos.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Autor
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+**Silas Ribeiro da Silveira**
+
+Criador e desenvolvedor do InvestLab.
+
+## Licença e uso
+
+Os direitos sobre o projeto pertencem ao autor. A definição de uma licença de código aberto poderá ser feita posteriormente.
