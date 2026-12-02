@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import BrandLogo from "../components/BrandLogo";
 import Footer from "../components/Footer";
 import ThemeToggle from "../components/ThemeToggle";
 import { INVESTMENTS } from "../data/investments";
@@ -63,23 +64,25 @@ export default function SimulationPage() {
   if (!simulation || !snapshot) {
     return (
       <main className="min-h-screen bg-[#07111f] px-4 py-8 text-slate-100 sm:px-6">
-        <div className="mx-auto max-w-xl rounded-3xl border border-white/10 bg-[#0c1929] p-6 text-center sm:p-9">
-          <p className="text-xs font-semibold tracking-[0.18em] text-emerald-300">
-            INVESTLAB
-          </p>
-          <h1 className="mt-3 text-2xl font-semibold text-white">
-            Sua simulação ainda não foi iniciada
-          </h1>
-          <p className="mt-3 text-sm leading-6 text-slate-400">
-            Volte à carteira e inicie a jornada para acompanhar a evolução dos
-            investimentos selecionados.
-          </p>
-          <Link
-            href="/carteira"
-            className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-emerald-400 px-5 text-sm font-semibold text-[#07111f] transition hover:bg-emerald-300"
-          >
-            Voltar à carteira
-          </Link>
+        <div className="mx-auto max-w-xl">
+          <header className="mb-8 flex justify-center">
+            <BrandLogo />
+          </header>
+          <div className="rounded-3xl border border-white/10 bg-[#0c1929] p-6 text-center sm:p-9">
+            <h1 className="text-2xl font-semibold text-white">
+              Sua simulação ainda não foi iniciada
+            </h1>
+            <p className="mt-3 text-sm leading-6 text-slate-400">
+              Volte à carteira e inicie a jornada para acompanhar a evolução dos
+              investimentos selecionados.
+            </p>
+            <Link
+              href="/carteira"
+              className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-emerald-400 px-5 text-sm font-semibold text-[#07111f] transition hover:bg-emerald-300"
+            >
+              Voltar à carteira
+            </Link>
+          </div>
         </div>
       </main>
     );
@@ -99,9 +102,7 @@ export default function SimulationPage() {
     <main className="min-h-screen bg-[#07111f] px-4 pb-8 text-slate-100 sm:px-6">
       <div className="mx-auto max-w-7xl">
         <header className="flex items-center justify-between border-b border-white/[0.08] py-4">
-          <Link href="/" className="text-lg font-bold tracking-tight text-white">
-            Invest<span className="text-emerald-300">Lab</span>
-          </Link>
+          <BrandLogo />
           <div className="flex items-center gap-3">
             <span className="hidden text-xs text-slate-400 sm:inline">
               {draft.name ? `Participante: ${draft.name}` : "Sua jornada"}

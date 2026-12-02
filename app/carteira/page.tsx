@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import BrandLogo from "../components/BrandLogo";
 import Footer from "../components/Footer";
 import ThemeToggle from "../components/ThemeToggle";
 import { INVESTMENTS } from "../data/investments";
@@ -145,18 +146,7 @@ export default function CarteiraPage() {
       />
       <div className="relative mx-auto flex min-h-screen w-full max-w-[1500px] flex-col px-4 sm:px-7 lg:px-10">
         <header className="flex h-[68px] shrink-0 items-center justify-between border-b border-white/[0.08]">
-          <Link
-            href="/mercado"
-            className="flex items-center gap-2.5"
-            aria-label="InvestLab, voltar ao Mercado"
-          >
-            <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-400 text-[#07111f]">
-              <LogoIcon />
-            </span>
-            <span className="text-lg font-semibold tracking-tight text-white">
-              Invest<span className="text-emerald-300">Lab</span>
-            </span>
-          </Link>
+          <BrandLogo />
           <div className="flex items-center gap-3">
             <span className="hidden text-xs text-slate-500 sm:block">
               Etapa 4 de 4 · Alocação manual
@@ -739,27 +729,6 @@ function macroCategoryName(
   return (
     INVESTMENT_MACRO_CATEGORIES.find((category) => category.id === id)?.name ??
     id
-  );
-}
-
-function LogoIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className="size-5" aria-hidden="true">
-      <path
-        d="M4 17.5 9.2 12l3.5 3.2L20 7.5"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M14.8 7.5H20v5.2"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }
 

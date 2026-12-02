@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import BrandLogo from "../components/BrandLogo";
 import ThemeToggle from "../components/ThemeToggle";
 import { INVESTMENTS } from "../data/investments";
 import { useChallengeDraft } from "../lib/challenge-draft";
@@ -34,20 +35,25 @@ export default function ResultPage() {
   if (!draft.simulationState || !report) {
     return (
       <main className="min-h-screen bg-[#07111f] px-4 py-8 text-slate-100">
-        <div className="mx-auto max-w-xl rounded-3xl border border-white/10 bg-[#0c1929] p-6 text-center">
-          <p className="text-xs font-semibold text-emerald-300">JORNADA</p>
-          <h1 className="mt-3 text-2xl font-semibold text-white">
-            Resultado não disponível
-          </h1>
-          <p className="mt-3 text-sm leading-6 text-slate-400">
-            Conclua os 10 anos da simulação para acessar este relatório.
-          </p>
-          <Link
-            href="/simulacao"
-            className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-emerald-400 px-5 text-sm font-semibold text-[#07111f]"
-          >
-            Voltar à simulação
-          </Link>
+        <div className="mx-auto max-w-xl">
+          <header className="mb-8 flex justify-center">
+            <BrandLogo />
+          </header>
+          <div className="rounded-3xl border border-white/10 bg-[#0c1929] p-6 text-center">
+            <p className="text-xs font-semibold text-emerald-300">JORNADA</p>
+            <h1 className="mt-3 text-2xl font-semibold text-white">
+              Resultado não disponível
+            </h1>
+            <p className="mt-3 text-sm leading-6 text-slate-400">
+              Conclua os 10 anos da simulação para acessar este relatório.
+            </p>
+            <Link
+              href="/simulacao"
+              className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-emerald-400 px-5 text-sm font-semibold text-[#07111f]"
+            >
+              Voltar à simulação
+            </Link>
+          </div>
         </div>
       </main>
     );
@@ -57,14 +63,24 @@ export default function ResultPage() {
   if (!isCompleted) {
     return (
       <main className="min-h-screen bg-[#07111f] px-4 py-8 text-slate-100">
-        <div className="mx-auto max-w-xl rounded-3xl border border-white/10 bg-[#0c1929] p-6 text-center">
-          <h1 className="text-2xl font-semibold text-white">Jornada em andamento</h1>
-          <p className="mt-3 text-sm text-slate-400">
-            O relatório ficará disponível ao concluir o período de 10 anos.
-          </p>
-          <Link href="/simulacao" className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-emerald-400 px-5 text-sm font-semibold text-[#07111f]">
-            Continuar jornada
-          </Link>
+        <div className="mx-auto max-w-xl">
+          <header className="mb-8 flex justify-center">
+            <BrandLogo />
+          </header>
+          <div className="rounded-3xl border border-white/10 bg-[#0c1929] p-6 text-center">
+            <h1 className="text-2xl font-semibold text-white">
+              Jornada em andamento
+            </h1>
+            <p className="mt-3 text-sm text-slate-400">
+              O relatório ficará disponível ao concluir o período de 10 anos.
+            </p>
+            <Link
+              href="/simulacao"
+              className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-emerald-400 px-5 text-sm font-semibold text-[#07111f]"
+            >
+              Continuar jornada
+            </Link>
+          </div>
         </div>
       </main>
     );
@@ -82,9 +98,7 @@ export default function ResultPage() {
     <main className="min-h-screen bg-[#07111f] px-4 pb-10 text-slate-100 sm:px-6">
       <div className="mx-auto max-w-7xl">
         <header className="flex items-center justify-between border-b border-white/[0.08] py-4">
-          <Link href="/" className="text-lg font-bold tracking-tight text-white">
-            Invest<span className="text-emerald-300">Lab</span>
-          </Link>
+          <BrandLogo />
           <ThemeToggle />
         </header>
 

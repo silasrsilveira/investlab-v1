@@ -15,6 +15,9 @@ export const metadata: Metadata = {
   description:
     "Plataforma educacional e gamificada para simulação de investimentos e tomada de decisões financeiras.",
   authors: [{ name: "Silas Ribeiro da Silveira" }],
+  icons: {
+    icon: "/investlab-icon.svg",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
