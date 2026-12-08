@@ -3,6 +3,7 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
@@ -60,6 +61,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     getThemeSnapshot,
     getServerThemeSnapshot,
   );
+
+  useEffect(() => {
+    try {
+      const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
+      applyTheme(savedTheme === "light" ? "light" : "dark");
+      themeListeners.forEach((listener) => listener());
+    } catch (error) {
+      console.error("Não foi possível carregar o tema salvo.", error);
+    }
+  }, []);
 
   function toggleTheme() {
     const nextTheme: Theme =

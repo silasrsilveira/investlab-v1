@@ -19,6 +19,7 @@ import {
 } from "./achievementSystem";
 import {
   CAMPAIGN_MISSIONS,
+  getCurrentJourneyMission,
   getCompletedMissions,
   getMissionXpReward,
   type MissionId,
@@ -27,6 +28,11 @@ import {
   getProgressCelebrations,
   type ProgressCelebration,
 } from "./progressCelebrations";
+import {
+  getCapitalAllocationProgress,
+  getRpgChallengeProgress,
+  RPG_FIRST_ATTEMPT_IDS,
+} from "./rpgProgress";
 import { FINANCIAL_QUIZ_QUESTIONS } from "./financialQuiz";
 import type { ClassroomSettings } from "./classroomTypes";
 import { INVESTMENTS } from "../data/investments";
@@ -44,6 +50,35 @@ export interface ChallengeDraft {
   achievements: AchievementId[];
   analyzedInvestmentIds: string[];
   missionXpAwarded: MissionId[];
+  villageQuestCompleted: boolean;
+  rpgPortfolioInitialized: boolean;
+  villageChallengeAnswers: string[];
+  fixedIncomeQuestCompleted: boolean;
+  fixedIncomeChallengeAnswers: string[];
+  fixedIncomeAllocations: Record<string, string>;
+  stockCityQuestCompleted: boolean;
+  stockCityChallengeAnswers: string[];
+  stockCityPurchaseJustification: string;
+  stockCitySelectedInvestmentId: string;
+  realEstateQuestCompleted: boolean;
+  realEstateChallengeAnswers: string[];
+  realEstatePurchaseJustification: string;
+  realEstateSelectedInvestmentId: string;
+  cryptoValleyQuestCompleted: boolean;
+  cryptoValleyChallengeAnswers: string[];
+  cryptoValleyJustification: string;
+  cryptoValleySelectedInvestmentId: string;
+  cryptoValleyShockHandled: boolean;
+  crisisTerritoryQuestCompleted: boolean;
+  crisisTerritoryChallengeAnswers: string[];
+  crisisTerritoryDecision: string;
+  crisisTerritoryJustification: string;
+  investorTowerChallengeAnswers: string[];
+  firstAttemptTrackingVersion: number;
+  firstAttemptRecordedIds: string[];
+  firstAttemptErrors: string[];
+  firstAttemptHistoryIncomplete: boolean;
+  capitalAllocationPeakCents: number;
   classroomSettings: ClassroomSettings | null;
   initialQuizAnswers: Record<string, string>;
   initialQuizScore: number | null;
@@ -68,6 +103,35 @@ const emptyDraft: ChallengeDraft = {
   achievements: [],
   analyzedInvestmentIds: [],
   missionXpAwarded: [],
+  villageQuestCompleted: false,
+  rpgPortfolioInitialized: false,
+  villageChallengeAnswers: [],
+  fixedIncomeQuestCompleted: false,
+  fixedIncomeChallengeAnswers: [],
+  fixedIncomeAllocations: {},
+  stockCityQuestCompleted: false,
+  stockCityChallengeAnswers: [],
+  stockCityPurchaseJustification: "",
+  stockCitySelectedInvestmentId: "",
+  realEstateQuestCompleted: false,
+  realEstateChallengeAnswers: [],
+  realEstatePurchaseJustification: "",
+  realEstateSelectedInvestmentId: "",
+  cryptoValleyQuestCompleted: false,
+  cryptoValleyChallengeAnswers: [],
+  cryptoValleyJustification: "",
+  cryptoValleySelectedInvestmentId: "",
+  cryptoValleyShockHandled: false,
+  crisisTerritoryQuestCompleted: false,
+  crisisTerritoryChallengeAnswers: [],
+  crisisTerritoryDecision: "",
+  crisisTerritoryJustification: "",
+  investorTowerChallengeAnswers: [],
+  firstAttemptTrackingVersion: 1,
+  firstAttemptRecordedIds: [],
+  firstAttemptErrors: [],
+  firstAttemptHistoryIncomplete: false,
+  capitalAllocationPeakCents: 0,
   classroomSettings: null,
   initialQuizAnswers: {},
   initialQuizScore: null,
@@ -138,6 +202,49 @@ function addUntrackedCatalogAssets(state: SimulationState): SimulationState {
 
 function normalizeDraft(savedDraft: ChallengeDraft): ChallengeDraft {
   const normalized = { ...emptyDraft, ...savedDraft };
+  const legacyRpgProgressExists = [
+    savedDraft.villageChallengeAnswers,
+    savedDraft.fixedIncomeChallengeAnswers,
+    savedDraft.stockCityChallengeAnswers,
+    savedDraft.realEstateChallengeAnswers,
+    savedDraft.cryptoValleyChallengeAnswers,
+    savedDraft.crisisTerritoryChallengeAnswers,
+    savedDraft.investorTowerChallengeAnswers,
+  ].some((answers) => Array.isArray(answers) && answers.length > 0) ||
+    savedDraft.villageQuestCompleted ||
+    savedDraft.fixedIncomeQuestCompleted ||
+    savedDraft.stockCityQuestCompleted ||
+    savedDraft.realEstateQuestCompleted ||
+    savedDraft.cryptoValleyQuestCompleted ||
+    savedDraft.cryptoValleyShockHandled ||
+    savedDraft.crisisTerritoryQuestCompleted;
+  normalized.firstAttemptTrackingVersion = 1;
+  normalized.firstAttemptHistoryIncomplete =
+    savedDraft.firstAttemptHistoryIncomplete === true ||
+    (savedDraft.firstAttemptTrackingVersion !== 1 &&
+      legacyRpgProgressExists);
+  const validAttemptIds = new Set<string>(RPG_FIRST_ATTEMPT_IDS);
+  normalized.firstAttemptRecordedIds = Array.isArray(
+    savedDraft.firstAttemptRecordedIds,
+  )
+    ? [...new Set(
+        savedDraft.firstAttemptRecordedIds.filter((id) =>
+          validAttemptIds.has(id),
+        ),
+      )]
+    : [];
+  normalized.firstAttemptErrors = Array.isArray(savedDraft.firstAttemptErrors)
+    ? [...new Set(
+        savedDraft.firstAttemptErrors.filter((id) =>
+          validAttemptIds.has(id),
+        ),
+      )]
+    : [];
+  normalized.capitalAllocationPeakCents =
+    Number.isSafeInteger(savedDraft.capitalAllocationPeakCents) &&
+    savedDraft.capitalAllocationPeakCents >= 0
+      ? savedDraft.capitalAllocationPeakCents
+      : 0;
   normalized.ownerId =
     typeof normalized.ownerId === "string" ? normalized.ownerId : null;
   const normalizeAnswers = (
@@ -182,6 +289,159 @@ function normalizeDraft(savedDraft: ChallengeDraft): ChallengeDraft {
         (id): id is MissionId =>
           CAMPAIGN_MISSIONS.some((mission) => mission.id === id),
       )
+    : [];
+  normalized.villageQuestCompleted =
+    normalized.villageQuestCompleted === true;
+  normalized.rpgPortfolioInitialized = normalized.rpgPortfolioInitialized === true;
+  normalized.villageChallengeAnswers = Array.isArray(
+    normalized.villageChallengeAnswers,
+  )
+    ? normalized.villageChallengeAnswers.filter(
+        (id): id is string =>
+          typeof id === "string" &&
+          ["save-or-invest", "risk-return", "inflation"].includes(id),
+      )
+    : [];
+  if (normalized.villageChallengeAnswers.length === 3) {
+    normalized.villageQuestCompleted = true;
+  }
+  normalized.fixedIncomeQuestCompleted =
+    normalized.fixedIncomeQuestCompleted === true;
+  normalized.fixedIncomeChallengeAnswers = Array.isArray(
+    normalized.fixedIncomeChallengeAnswers,
+  )
+    ? normalized.fixedIncomeChallengeAnswers.filter(
+        (id): id is string =>
+          typeof id === "string" &&
+          ["interest", "compare", "liquidity", "allocation"].includes(id),
+      )
+    : [];
+  normalized.fixedIncomeAllocations =
+    normalized.fixedIncomeAllocations &&
+    typeof normalized.fixedIncomeAllocations === "object" &&
+    !Array.isArray(normalized.fixedIncomeAllocations)
+      ? Object.fromEntries(
+          Object.entries(normalized.fixedIncomeAllocations).filter(
+            ([id, value]) =>
+              ["cdb-nva-27", "lci-cer-30", "lca-sol-31"].includes(id) &&
+              typeof value === "string",
+          ),
+        )
+      : {};
+  if (normalized.fixedIncomeChallengeAnswers.length === 4) {
+    normalized.fixedIncomeQuestCompleted = true;
+  }
+  normalized.stockCityQuestCompleted =
+    normalized.stockCityQuestCompleted === true;
+  normalized.stockCityChallengeAnswers = Array.isArray(
+    normalized.stockCityChallengeAnswers,
+  )
+    ? normalized.stockCityChallengeAnswers.filter(
+        (id): id is string =>
+          typeof id === "string" &&
+          ["fundamentals", "indicators", "comparison", "purchase"].includes(id),
+      )
+    : [];
+  normalized.stockCityPurchaseJustification =
+    typeof normalized.stockCityPurchaseJustification === "string"
+      ? normalized.stockCityPurchaseJustification.slice(0, 280)
+      : "";
+  normalized.stockCitySelectedInvestmentId =
+    typeof normalized.stockCitySelectedInvestmentId === "string"
+      ? normalized.stockCitySelectedInvestmentId
+      : "";
+  if (normalized.stockCityChallengeAnswers.length === 4) {
+    normalized.stockCityQuestCompleted = true;
+  }
+  normalized.realEstateQuestCompleted =
+    normalized.realEstateQuestCompleted === true;
+  normalized.realEstateChallengeAnswers = Array.isArray(
+    normalized.realEstateChallengeAnswers,
+  )
+    ? normalized.realEstateChallengeAnswers.filter(
+        (id): id is string =>
+          typeof id === "string" &&
+          ["fii", "indicators", "vacancy", "purchase"].includes(id),
+      )
+    : [];
+  normalized.realEstatePurchaseJustification =
+    typeof normalized.realEstatePurchaseJustification === "string"
+      ? normalized.realEstatePurchaseJustification.slice(0, 280)
+      : "";
+  normalized.realEstateSelectedInvestmentId =
+    typeof normalized.realEstateSelectedInvestmentId === "string"
+      ? normalized.realEstateSelectedInvestmentId
+      : "";
+  if (normalized.realEstateChallengeAnswers.length === 4) {
+    normalized.realEstateQuestCompleted = true;
+  }
+  normalized.cryptoValleyQuestCompleted =
+    normalized.cryptoValleyQuestCompleted === true;
+  normalized.cryptoValleyChallengeAnswers = Array.isArray(
+    normalized.cryptoValleyChallengeAnswers,
+  )
+    ? normalized.cryptoValleyChallengeAnswers.filter(
+        (id): id is string =>
+          typeof id === "string" &&
+          ["blockchain", "volatility", "risks", "purchase"].includes(id),
+      )
+    : [];
+  normalized.cryptoValleyJustification =
+    typeof normalized.cryptoValleyJustification === "string"
+      ? normalized.cryptoValleyJustification.slice(0, 280)
+      : "";
+  normalized.cryptoValleySelectedInvestmentId =
+    typeof normalized.cryptoValleySelectedInvestmentId === "string"
+      ? normalized.cryptoValleySelectedInvestmentId
+      : "";
+  normalized.cryptoValleyShockHandled =
+    normalized.cryptoValleyShockHandled === true;
+  if (
+    normalized.cryptoValleyChallengeAnswers.length === 4 &&
+    normalized.cryptoValleyShockHandled
+  ) {
+    normalized.cryptoValleyQuestCompleted = true;
+  }
+  normalized.crisisTerritoryQuestCompleted =
+    normalized.crisisTerritoryQuestCompleted === true;
+  normalized.crisisTerritoryChallengeAnswers = Array.isArray(
+    normalized.crisisTerritoryChallengeAnswers,
+  )
+    ? normalized.crisisTerritoryChallengeAnswers.filter(
+        (id): id is string =>
+          typeof id === "string" &&
+          ["drawdown", "macro", "decision", "rebalance"].includes(id),
+      )
+    : [];
+  normalized.crisisTerritoryDecision =
+    typeof normalized.crisisTerritoryDecision === "string"
+      ? normalized.crisisTerritoryDecision
+      : "";
+  normalized.crisisTerritoryJustification =
+    typeof normalized.crisisTerritoryJustification === "string"
+      ? normalized.crisisTerritoryJustification.slice(0, 280)
+      : "";
+  if (normalized.crisisTerritoryChallengeAnswers.length === 4) {
+    normalized.crisisTerritoryQuestCompleted = true;
+  }
+  normalized.investorTowerChallengeAnswers = Array.isArray(
+    normalized.investorTowerChallengeAnswers,
+  )
+    ? [
+        ...new Set(
+          normalized.investorTowerChallengeAnswers.filter(
+            (id): id is string =>
+              typeof id === "string" &&
+              [
+                "diversification",
+                "concentration",
+                "crisis",
+                "compound-interest",
+                "long-term",
+              ].includes(id),
+          ),
+        ),
+      ]
     : [];
   const classroomSettings = normalized.classroomSettings;
   normalized.classroomSettings =
@@ -238,18 +498,43 @@ function normalizeDraft(savedDraft: ChallengeDraft): ChallengeDraft {
 }
 
 function awardProgressRewards(draft: ChallengeDraft): ChallengeDraft {
-  const newAchievements = getEligibleAchievements(
+  const capitalProgress = getCapitalAllocationProgress(
     draft.simulationState,
-  ).filter((id) => !draft.achievements.includes(id));
-  const withAchievements =
-    newAchievements.length === 0
+    draft.capitalAllocationPeakCents,
+  );
+  const withCapitalProgress =
+    capitalProgress.peakInvestedCents === draft.capitalAllocationPeakCents
       ? draft
       : {
           ...draft,
-          achievements: [...draft.achievements, ...newAchievements],
-          xp: draft.xp + newAchievements.length * 50,
+          capitalAllocationPeakCents: capitalProgress.peakInvestedCents,
         };
-  const completedMissions = getCompletedMissions(withAchievements);
+  const challengeProgress = getRpgChallengeProgress(withCapitalProgress);
+  const newAchievements = getEligibleAchievements(
+    withCapitalProgress.simulationState,
+    {
+      ...withCapitalProgress,
+      perfectRpgRun: challengeProgress.perfectRun,
+      capitalAllocationGoalReached: capitalProgress.goalReached,
+    },
+  ).filter((id) => !draft.achievements.includes(id));
+  const withAchievements =
+    newAchievements.length === 0
+      ? withCapitalProgress
+      : {
+          ...withCapitalProgress,
+          achievements: [...withCapitalProgress.achievements, ...newAchievements],
+          xp: withCapitalProgress.xp + newAchievements.length * 50,
+        };
+  const completedMissions = getCompletedMissions({
+    ...withAchievements,
+    investorTowerChallengesCompleted:
+      withAchievements.investorTowerChallengeAnswers.length === 5,
+    capitalAllocationGoalReached: getCapitalAllocationProgress(
+      withAchievements.simulationState,
+      withAchievements.capitalAllocationPeakCents,
+    ).goalReached,
+  });
   const newMissions = completedMissions.filter(
     (id) => !withAchievements.missionXpAwarded.includes(id),
   );
@@ -592,10 +877,7 @@ export function ChallengeDraftProvider({ children }: { children: ReactNode }) {
   function continueJourney() {
     setCelebrations((current) => current.slice(1));
     if (celebrations.length > 1) return;
-    const completedMissions = getCompletedMissions(draft);
-    const nextMission = CAMPAIGN_MISSIONS.find(
-      (mission) => !completedMissions.includes(mission.id),
-    );
+    const nextMission = getCurrentJourneyMission(draft);
     router.push(nextMission?.href ?? "/resultado");
   }
 

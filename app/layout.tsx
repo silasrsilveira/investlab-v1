@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Geist } from "next/font/google";
-import Script from "next/script";
 import ClassroomProgressSync from "./components/ClassroomProgressSync";
 import { ChallengeDraftProvider } from "./lib/challenge-draft";
 import { ThemeProvider } from "./lib/theme-provider";
@@ -27,15 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="pt-BR"
       className={`${geistSans.variable} h-full antialiased`}
-      suppressHydrationWarning
     >
-      <head>
-        <Script
-          id="investlab-theme-init"
-          src="/investlab-theme-init.js"
-          strategy="beforeInteractive"
-        />
-      </head>
       <body className="min-h-full flex flex-col">
         <ThemeProvider>
           <ChallengeDraftProvider>

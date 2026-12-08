@@ -54,6 +54,8 @@ const profileLabels = {
 export default function MercadoPage() {
   const router = useRouter();
   const { draft, isHydrated, setDraft } = useChallengeDraft();
+  const isRpgCatalogMode =
+    draft.rpgPortfolioInitialized && Boolean(draft.simulationState);
   const [activeMacroCategory, setActiveMacroCategory] =
     useState<Investment["macroCategory"] | null>(null);
   const [activeSubcategory, setActiveSubcategory] = useState<string | null>(
@@ -63,6 +65,7 @@ export default function MercadoPage() {
     string | null
   >(null);
   const [search, setSearch] = useState("");
+  const [showAllInvestments, setShowAllInvestments] = useState(false);
   const [analysisInvestment, setAnalysisInvestment] =
     useState<Investment | null>(null);
   const [comparisonIds, setComparisonIds] = useState<string[]>([]);
@@ -138,12 +141,16 @@ export default function MercadoPage() {
     }
     return true;
   });
+  const displayedInvestments = showAllInvestments
+    ? visibleInvestments
+    : visibleInvestments.slice(0, 5);
 
   function openMacroCategory(category: Investment["macroCategory"]) {
     setActiveMacroCategory(category);
     setActiveSubcategory(null);
     setActiveInstrumentType(null);
     setSearch("");
+    setShowAllInvestments(false);
     setComparisonIds([]);
   }
 
@@ -151,12 +158,14 @@ export default function MercadoPage() {
     setActiveSubcategory(subcategory);
     setActiveInstrumentType(null);
     setSearch("");
+    setShowAllInvestments(false);
     setComparisonIds([]);
   }
 
   function openCreditInstrument(instrumentType: string) {
     setActiveInstrumentType(instrumentType);
     setSearch("");
+    setShowAllInvestments(false);
     setComparisonIds([]);
   }
 
@@ -173,6 +182,10 @@ export default function MercadoPage() {
   }
 
   function buildPortfolio() {
+    if (draft.rpgPortfolioInitialized && draft.simulationState) {
+      router.push("/simulacao");
+      return;
+    }
     if (!missionComplete) return;
     if (!portfolioAllocation?.complete) {
       setSelectionOpen(true);
@@ -187,6 +200,10 @@ export default function MercadoPage() {
   }
 
   function startSimulation() {
+    if (draft.rpgPortfolioInitialized && draft.simulationState) {
+      router.push("/simulacao");
+      return;
+    }
     if (
       !portfolioAllocation?.complete ||
       portfolioAllocation.assets.length !== REQUIRED_TOTAL ||
@@ -387,14 +404,16 @@ export default function MercadoPage() {
               <div className="flex items-center gap-4">
                 <div>
                   <div className="text-[10px] font-semibold tracking-[0.16em] text-emerald-300">
-                    ETAPA 3 · MERCADO E CARTEIRA
+                    {isRpgCatalogMode
+                      ? "CONSULTA · CATÁLOGO"
+                      : "ETAPA 3 · MERCADO E CARTEIRA"}
                   </div>
                   <div className="mt-0.5 text-sm font-medium text-slate-200">
-                    Mercado
+                    {isRpgCatalogMode ? "Investimentos" : "Mercado"}
                   </div>
                 </div>
                 <div className="hidden h-8 w-px bg-white/[0.08] sm:block" />
-                <div className="hidden min-w-40 sm:block">
+                {!isRpgCatalogMode && <div className="hidden min-w-40 sm:block">
                   <div className="mb-1 flex justify-between text-[10px] text-slate-500">
                     <span>Progresso da missão</span>
                     <span>{missionValidation.validTotal}/{missionValidation.requiredTotal}</span>
@@ -414,7 +433,7 @@ export default function MercadoPage() {
                       }}
                     />
                   </div>
-                </div>
+                </div>}
               </div>
               <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-5">
                 <div>
@@ -523,13 +542,19 @@ export default function MercadoPage() {
             {!activeMacroCategory ? (
               <>
                 <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-sky-300/15 bg-sky-300/[0.06] px-3 py-1.5 text-[10px] font-medium tracking-wide text-sky-200">
-                  ETAPA 3 DE 4 · MERCADO
+                  {isRpgCatalogMode
+                    ? "CATÁLOGO DE CONSULTA"
+                    : "ETAPA 3 DE 4 · MERCADO"}
                 </div>
                 <h1 className="text-2xl font-semibold tracking-[-0.035em] text-white sm:text-3xl">
-                  Analise antes de investir
+                  {isRpgCatalogMode
+                    ? "Explore os investimentos"
+                    : "Analise antes de investir"}
                 </h1>
                 <p className="mt-2 text-sm text-slate-400 sm:text-base">
-                  Os números contam uma história. Sua missão é interpretá-la.
+                  {isRpgCatalogMode
+                    ? "Consulte ativos e indicadores. Esta área é opcional e não interrompe sua jornada."
+                    : "Os números contam uma história. Sua missão é interpretá-la."}
                 </p>
               </>
             ) : showingInvestmentList ? (
@@ -541,7 +566,9 @@ export default function MercadoPage() {
                   {activeTitle}
                 </h1>
                 <p className="mt-2 text-sm text-slate-400 sm:text-base">
-                  Analise os indicadores e faça suas escolhas.
+                  {isRpgCatalogMode
+                    ? "Analise indicadores e compare ativos sem alterar sua carteira."
+                    : "Analise os indicadores e faça suas escolhas."}
                 </p>
               </>
             ) : (
@@ -602,6 +629,7 @@ export default function MercadoPage() {
                 {activeMacro?.subcategories.map((subcategory) => {
                   const count = countSubcategory(subcategory);
                   const locked =
+                    !isRpgCatalogMode &&
                     profile === "conservador" &&
                     subcategory === INVESTMENT_SUBCATEGORIES.cryptocurrencies;
                   return (
@@ -609,7 +637,11 @@ export default function MercadoPage() {
                       key={subcategory}
                       title={subcategory}
                       count={count}
-                      selectedCount={countSelectedSubcategory(subcategory)}
+                      selectedCount={
+                        isRpgCatalogMode
+                          ? undefined
+                          : countSelectedSubcategory(subcategory)
+                      }
                       locked={locked}
                       onExplore={() => openSubcategory(subcategory)}
                     />
@@ -623,12 +655,14 @@ export default function MercadoPage() {
                   </div>
                 )}
               </div>
-              <MissionProgress
-                validation={missionValidation}
-                onViewRules={() => setRulesOpen(true)}
-                onNavigate={openMacroCategory}
-                className="xl:sticky xl:top-36"
-              />
+              {!isRpgCatalogMode && (
+                <MissionProgress
+                  validation={missionValidation}
+                  onViewRules={() => setRulesOpen(true)}
+                  onNavigate={openMacroCategory}
+                  className="xl:sticky xl:top-36"
+                />
+              )}
             </div>
           ) : showingCreditInstrumentChooser ? (
             <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
@@ -650,19 +684,21 @@ export default function MercadoPage() {
                   />
                 ))}
               </div>
-              <MissionProgress
-                validation={missionValidation}
-                onViewRules={() => setRulesOpen(true)}
-                onNavigate={openMacroCategory}
-                className="xl:sticky xl:top-36"
-              />
+              {!isRpgCatalogMode && (
+                <MissionProgress
+                  validation={missionValidation}
+                  onViewRules={() => setRulesOpen(true)}
+                  onNavigate={openMacroCategory}
+                  className="xl:sticky xl:top-36"
+                />
+              )}
             </div>
           ) : (
             <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
               <section aria-label={`Investimentos: ${activeTitle}`}>
                 <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-xs text-slate-500">
-                    {visibleInvestments.length} opções fictícias para analisar
+                    {displayedInvestments.length} de {visibleInvestments.length} opções fictícias para analisar
                   </p>
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                     <InvestmentFilters
@@ -683,11 +719,13 @@ export default function MercadoPage() {
 
                 {visibleInvestments.length > 0 ? (
                   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    {visibleInvestments.map((investment) => {
-                      const locked = isInvestmentLocked(profile, investment);
-                      const selected = draft.selectedInvestmentIds.includes(
-                        investment.id,
-                      );
+                    {displayedInvestments.map((investment) => {
+                      const locked =
+                        !isRpgCatalogMode &&
+                        isInvestmentLocked(profile, investment);
+                      const selected =
+                        !isRpgCatalogMode &&
+                        draft.selectedInvestmentIds.includes(investment.id);
                       const selectionLimitMessage = selected
                         ? null
                         : locked
@@ -730,6 +768,7 @@ export default function MercadoPage() {
                             locked={locked}
                             selectionLimitMessage={selectionLimitMessage}
                             compareChecked={comparisonIds.includes(investment.id)}
+                            showSelectionControls={!isRpgCatalogMode}
                             compareDisabled={
                               locked ||
                               (!comparisonIds.includes(investment.id) &&
@@ -740,7 +779,7 @@ export default function MercadoPage() {
                             onToggleSelection={toggleInvestment}
                             onToggleComparison={toggleComparison}
                           />
-                          {selected && (
+                          {!isRpgCatalogMode && selected && (
                             <div className="rounded-xl border border-emerald-300/15 bg-[#0c1929]/70 p-3">
                               <label
                                 htmlFor={`allocation-${investment.id}`}
@@ -820,17 +859,30 @@ export default function MercadoPage() {
                     </p>
                   </div>
                 )}
+                {visibleInvestments.length > 5 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllInvestments((value) => !value)}
+                    className="mt-4 min-h-11 w-full rounded-xl border border-sky-300/20 bg-sky-300/[0.05] px-4 text-sm font-semibold text-sky-200 hover:bg-sky-300/[0.1] sm:w-auto"
+                  >
+                    {showAllInvestments
+                      ? "Mostrar somente os primeiros 5"
+                      : `Consultar mais ${visibleInvestments.length - 5} ativos`}
+                  </button>
+                )}
               </section>
-              <MissionProgress
-                validation={missionValidation}
-                onViewRules={() => setRulesOpen(true)}
-                onNavigate={openMacroCategory}
-                className="xl:sticky xl:top-36"
-              />
+              {!isRpgCatalogMode && (
+                <MissionProgress
+                  validation={missionValidation}
+                  onViewRules={() => setRulesOpen(true)}
+                  onNavigate={openMacroCategory}
+                  className="xl:sticky xl:top-36"
+                />
+              )}
             </div>
           )}
 
-          {missionComplete ? (
+          {!isRpgCatalogMode && missionComplete ? (
             <div className="mt-6 rounded-2xl border border-emerald-300/20 bg-emerald-300/[0.06] p-4 sm:p-5">
               <div className="flex items-start gap-3">
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-300/10 text-lg text-emerald-300" aria-hidden="true">
@@ -846,7 +898,7 @@ export default function MercadoPage() {
                 </div>
               </div>
             </div>
-          ) : activeMacroCategory &&
+          ) : !isRpgCatalogMode && activeMacroCategory &&
             completedCategories.has(activeMacroCategory) ? (
             <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-emerald-300/20 bg-emerald-300/[0.05] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
               <div className="flex items-start gap-3">
@@ -875,11 +927,13 @@ export default function MercadoPage() {
             </div>
           ) : null}
 
-          <MissionValidationPanel
-            validation={missionValidation}
-            onNavigate={openMacroCategory}
-            onBuildPortfolio={buildPortfolio}
-          />
+          {!isRpgCatalogMode && (
+            <MissionValidationPanel
+              validation={missionValidation}
+              onNavigate={openMacroCategory}
+              onBuildPortfolio={buildPortfolio}
+            />
+          )}
 
           <div className="mt-7 flex flex-col-reverse gap-3 border-t border-white/[0.08] pt-5 sm:flex-row sm:items-center sm:justify-between">
             {!activeMacroCategory ? (
@@ -912,7 +966,7 @@ export default function MercadoPage() {
                   : "Voltar para Mercado"}
               </button>
             )}
-            <div className="flex flex-col items-stretch gap-2 sm:items-end">
+            {!isRpgCatalogMode && <div className="flex flex-col items-stretch gap-2 sm:items-end">
               <button
                 type="button"
                 disabled={!missionComplete || !isHydrated}
@@ -934,7 +988,7 @@ export default function MercadoPage() {
                     ? `Remova ${missionValidation.overLimitTotal} investimento(s) para respeitar o limite total.`
                     : `Complete os requisitos pendentes para continuar${missionValidation.remainingTotal > 0 ? ` (${missionValidation.remainingTotal} escolhas)` : ""}.`}
               </span>
-            </div>
+            </div>}
           </div>
         </section>
         <section
@@ -972,14 +1026,14 @@ export default function MercadoPage() {
         </section>
       </div>
 
-      <button
+      {!isRpgCatalogMode && <button
         type="button"
         onClick={() => setSelectionOpen(true)}
         className="fixed right-4 bottom-4 z-40 inline-flex min-h-12 items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-400 px-5 text-sm font-semibold text-[#07111f] shadow-xl shadow-black/30 transition hover:bg-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
       >
         <SelectionIcon />
         Resumo da carteira ({selectedInvestments.length})
-      </button>
+      </button>}
 
       {analysisInvestment && (
         <InvestmentDetails

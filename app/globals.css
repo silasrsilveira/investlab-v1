@@ -80,7 +80,11 @@ html.theme-light [class*="bg-[#07111f]"] {
 }
 
 html.theme-light [class*="bg-[#0c1929]"],
-html.theme-light [class*="bg-[#0a1726]"] {
+html.theme-light [class*="bg-[#0a1726]"],
+html.theme-light [class*="bg-[#0b2030]"],
+html.theme-light [class*="bg-[#0b2940]"],
+html.theme-light [class*="bg-[#0b2a2c]"],
+html.theme-light [class*="bg-[#101c28]"] {
   background-color: #f9fbfd !important;
 }
 
@@ -90,6 +94,19 @@ html.theme-light [class*="bg-[#081321]"] {
 
 html.theme-light [class*="bg-white/"] {
   background-color: #f8fafc !important;
+}
+
+html.theme-light [class*="bg-black/"] {
+  background-color: #edf2f7 !important;
+}
+
+html.theme-light [class*="bg-[#020812]"] {
+  background-color: rgb(15 23 42 / 45%) !important;
+}
+
+html.theme-light [class*="via-[#0c1929]"] {
+  background-image: none !important;
+  background-color: #f9fbfd !important;
 }
 
 html.theme-light button:disabled {
@@ -162,6 +179,18 @@ html.theme-light [class*="text-teal-300"] {
   color: #0f766e !important;
 }
 
+html.theme-light [class*="text-cyan-300"],
+html.theme-light [class*="text-cyan-200"],
+html.theme-light [class*="text-cyan-100"] {
+  color: #0e7490 !important;
+}
+
+html.theme-light [class*="text-indigo-300"],
+html.theme-light [class*="text-indigo-200"],
+html.theme-light [class*="text-indigo-100"] {
+  color: #4338ca !important;
+}
+
 html.theme-light [class*="border-white/"] {
   border-color: #d3dde7 !important;
 }
@@ -194,6 +223,10 @@ html.theme-light [class*="border-teal-300/"] {
   border-color: #9fd5cf !important;
 }
 
+html.theme-light [class*="border-cyan-300/"] {
+  border-color: #9bd8e4 !important;
+}
+
 html.theme-light [class*="bg-emerald-300/"] {
   background-color: #eaf7f0 !important;
 }
@@ -212,6 +245,10 @@ html.theme-light [class*="bg-amber-300/"] {
 
 html.theme-light [class*="bg-rose-300/"] {
   background-color: #fff0f3 !important;
+}
+
+html.theme-light [class*="bg-cyan-300/"] {
+  background-color: #eaf8fb !important;
 }
 
 html.theme-light input::placeholder {

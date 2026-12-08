@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { INVESTMENTS } from "../data/investments";
 import { INVESTMENT_MACRO_CATEGORIES } from "../lib/investment-categories";
-import { CAMPAIGN_MISSIONS, getCompletedMissions } from "../lib/missionCampaign";
+import {
+  getCurrentJourneyMission,
+} from "../lib/missionCampaign";
 import { useChallengeDraft } from "../lib/challenge-draft";
 import { formatCurrencyFromCents, formatPercentage } from "../lib/portfolio-allocation";
 import type { SimulatedAsset } from "../lib/simulationEngine";
@@ -199,17 +201,7 @@ export default function StudentPortfolioDashboard() {
   const simulation = draft.simulationState;
   const snapshot = simulation?.history.at(-1);
   const initialSnapshot = simulation?.history[0];
-  const completedMissions = getCompletedMissions({
-    name: draft.name,
-    avatarId: draft.avatarId,
-    initialQuizScore: draft.initialQuizScore,
-    analyzedInvestmentIds: draft.analyzedInvestmentIds,
-    simulationState: simulation,
-    finalQuizScore: draft.finalQuizScore,
-  });
-  const currentMission = CAMPAIGN_MISSIONS.find(
-    (mission) => !completedMissions.includes(mission.id),
-  );
+  const currentMission = getCurrentJourneyMission(draft);
 
   const investmentsById = useMemo(
     () => new Map(INVESTMENTS.map((investment) => [investment.id, investment])),
