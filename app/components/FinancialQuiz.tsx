@@ -40,7 +40,7 @@ export default function FinancialQuiz({
     ) {
       router.replace("/simulacao");
     } else if (!isFinal && draft.initialQuizScore !== null && !reviewOpen) {
-      router.replace("/carteira");
+      router.replace("/mercado");
     } else if (isFinal && draft.finalQuizScore !== null && !reviewOpen) {
       router.replace("/resultado");
     }
@@ -254,11 +254,11 @@ export default function FinancialQuiz({
                 <button
                   type="button"
                   onClick={() =>
-                    router.push(isFinal ? "/resultado" : "/carteira")
+                    router.push(isFinal ? "/resultado" : "/mercado")
                   }
                   className="mt-4 min-h-11 w-full rounded-xl bg-emerald-400 px-5 text-sm font-semibold text-[#07111f] transition hover:bg-emerald-300 sm:w-auto"
                 >
-                  {isFinal ? "Ver relatório final" : "Continuar para a carteira"}
+                  {isFinal ? "Ver relatório final" : "Continuar para o mercado"}
                 </button>
               </div>
             )}

@@ -10,14 +10,26 @@ import {
   type ReactNode,
   type SetStateAction,
 } from "react";
-import type { SimulationState } from "./simulationEngine";
+import { useRouter } from "next/navigation";
+import type { SimulatedAsset, SimulationState } from "./simulationEngine";
 import {
   ACHIEVEMENTS,
   getEligibleAchievements,
   type AchievementId,
 } from "./achievementSystem";
+import {
+  CAMPAIGN_MISSIONS,
+  getCompletedMissions,
+  getMissionXpReward,
+  type MissionId,
+} from "./missionCampaign";
+import {
+  getProgressCelebrations,
+  type ProgressCelebration,
+} from "./progressCelebrations";
 import { FINANCIAL_QUIZ_QUESTIONS } from "./financialQuiz";
 import type { ClassroomSettings } from "./classroomTypes";
+import { INVESTMENTS } from "../data/investments";
 import {
   getOwnedStudentDraft,
   getStudentDraftStorageKey,
@@ -30,6 +42,8 @@ export interface ChallengeDraft {
   codename: string;
   xp: number;
   achievements: AchievementId[];
+  analyzedInvestmentIds: string[];
+  missionXpAwarded: MissionId[];
   classroomSettings: ClassroomSettings | null;
   initialQuizAnswers: Record<string, string>;
   initialQuizScore: number | null;
@@ -52,6 +66,8 @@ const emptyDraft: ChallengeDraft = {
   codename: "",
   xp: 0,
   achievements: [],
+  analyzedInvestmentIds: [],
+  missionXpAwarded: [],
   classroomSettings: null,
   initialQuizAnswers: {},
   initialQuizScore: null,
@@ -69,6 +85,56 @@ const emptyDraft: ChallengeDraft = {
 
 const CHALLENGE_DRAFT_STORAGE_KEY = "investlab-challenge-draft";
 const UNCLAIMED_DRAFT_STORAGE_KEY = `${CHALLENGE_DRAFT_STORAGE_KEY}:unclaimed`;
+
+function addUntrackedCatalogAssets(state: SimulationState): SimulationState {
+  const savedAllocations = state.initialAllocationsCents ?? {};
+  const initialAllocationsCents = {
+    ...savedAllocations,
+    ...Object.fromEntries(
+      INVESTMENTS.filter(
+        (investment) =>
+          !Object.prototype.hasOwnProperty.call(
+            savedAllocations,
+            investment.id,
+          ),
+      ).map((investment) => [investment.id, 0]),
+    ),
+  };
+  const history = state.history.map((snapshot) => {
+    const snapshotIds = new Set(
+      snapshot.assets.map((asset) => asset.investmentId),
+    );
+    const missingAssets: SimulatedAsset[] = INVESTMENTS.filter(
+      (investment) => !snapshotIds.has(investment.id),
+    ).map((investment) => ({
+      investmentId: investment.id,
+      valueCents: 0,
+      cumulativeIncomeCents: 0,
+      cumulativeDividendCents: 0,
+      units: 0,
+      averageCostCents:
+        ["Ações", "FIIs", "ETFs", "BDRs", "Criptomoedas"].includes(
+          investment.subcategory,
+        )
+          ? Math.round(investment.price * 100)
+          : 0,
+      simulatedPriceCents: Math.round(investment.price * 100),
+      costBasisCents: 0,
+      additionalContributionsCents: 0,
+      reinvestedIncomeCents: 0,
+      withdrawalsCents: 0,
+      marketState: "ACTIVE",
+    }));
+    return missingAssets.length > 0
+      ? { ...snapshot, assets: [...snapshot.assets, ...missingAssets] }
+      : snapshot;
+  });
+  return {
+    ...state,
+    initialAllocationsCents,
+    history,
+  };
+}
 
 function normalizeDraft(savedDraft: ChallengeDraft): ChallengeDraft {
   const normalized = { ...emptyDraft, ...savedDraft };
@@ -104,6 +170,19 @@ function normalizeDraft(savedDraft: ChallengeDraft): ChallengeDraft {
         ACHIEVEMENTS.some((achievement) => achievement.id === id),
       )
     : [];
+  normalized.analyzedInvestmentIds = Array.isArray(
+    normalized.analyzedInvestmentIds,
+  )
+    ? normalized.analyzedInvestmentIds.filter(
+        (id): id is string => typeof id === "string",
+      )
+    : [];
+  normalized.missionXpAwarded = Array.isArray(normalized.missionXpAwarded)
+    ? normalized.missionXpAwarded.filter(
+        (id): id is MissionId =>
+          CAMPAIGN_MISSIONS.some((mission) => mission.id === id),
+      )
+    : [];
   const classroomSettings = normalized.classroomSettings;
   normalized.classroomSettings =
       classroomSettings &&
@@ -128,7 +207,7 @@ function normalizeDraft(savedDraft: ChallengeDraft): ChallengeDraft {
   if (!normalized.simulationState) return normalized;
 
   const state = normalized.simulationState;
-  normalized.simulationState = {
+  normalized.simulationState = addUntrackedCatalogAssets({
     ...state,
     decisions: state.decisions ?? [],
     investorDecisions: state.investorDecisions ?? [],
@@ -154,20 +233,137 @@ function normalizeDraft(savedDraft: ChallengeDraft): ChallengeDraft {
         marketState: asset.marketState ?? "ACTIVE",
       })),
     })),
-  };
+  });
   return normalized;
 }
 
-function awardEligibleAchievements(draft: ChallengeDraft): ChallengeDraft {
+function awardProgressRewards(draft: ChallengeDraft): ChallengeDraft {
   const newAchievements = getEligibleAchievements(
     draft.simulationState,
   ).filter((id) => !draft.achievements.includes(id));
-  if (newAchievements.length === 0) return draft;
+  const withAchievements =
+    newAchievements.length === 0
+      ? draft
+      : {
+          ...draft,
+          achievements: [...draft.achievements, ...newAchievements],
+          xp: draft.xp + newAchievements.length * 50,
+        };
+  const completedMissions = getCompletedMissions(withAchievements);
+  const newMissions = completedMissions.filter(
+    (id) => !withAchievements.missionXpAwarded.includes(id),
+  );
+  if (newMissions.length === 0) return withAchievements;
+  const missionXp = newMissions.reduce((total, id) => {
+    return (
+      total +
+      getMissionXpReward(id, withAchievements.achievements)
+    );
+  }, 0);
   return {
-    ...draft,
-    achievements: [...draft.achievements, ...newAchievements],
-    xp: draft.xp + newAchievements.length * 50,
+    ...withAchievements,
+    missionXpAwarded: [
+      ...withAchievements.missionXpAwarded,
+      ...newMissions,
+    ],
+    xp: withAchievements.xp + missionXp,
   };
+}
+
+function ProgressCelebrationModal({
+  celebration,
+  onContinue,
+  onDismiss,
+}: {
+  celebration: ProgressCelebration;
+  onContinue: () => void;
+  onDismiss: () => void;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-[#020812]/80 p-4 backdrop-blur-sm"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onDismiss();
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="progress-celebration-title"
+        aria-describedby="progress-celebration-description"
+        className="unlock-pop relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-3xl border border-amber-300/25 bg-[#0c1929] p-6 text-center shadow-2xl shadow-black/50 sm:p-8"
+      >
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Fechar celebração"
+          className="absolute right-3 top-3 flex size-9 items-center justify-center rounded-lg border border-white/10 text-lg text-slate-400 hover:text-white"
+        >
+          ×
+        </button>
+        <p className="text-[10px] font-semibold tracking-[0.2em] text-amber-300">
+          {celebration.type === "achievement"
+            ? "NOVA MEDALHA"
+            : celebration.type === "mission"
+              ? "MISSÃO CONCLUÍDA"
+              : "EVOLUÇÃO DE NÍVEL"}
+        </p>
+        <div
+          aria-hidden="true"
+          className="unlock-bounce mx-auto mt-5 flex size-28 items-center justify-center rounded-full border border-amber-200/30 bg-gradient-to-br from-amber-300/20 to-emerald-300/10 text-6xl shadow-[0_0_48px_rgba(251,191,36,0.16)]"
+        >
+          {celebration.icon}
+        </div>
+        <h2
+          id="progress-celebration-title"
+          className="mt-5 text-2xl font-bold text-white"
+        >
+          {celebration.title}
+        </h2>
+        <p
+          id="progress-celebration-description"
+          className="mt-2 text-sm leading-6 text-slate-300"
+        >
+          {celebration.description}
+        </p>
+        {celebration.missionTitle && (
+          <p className="mt-3 text-xs text-sky-200">
+            Missão concluída: {celebration.missionTitle}
+          </p>
+        )}
+        {celebration.xp > 0 && (
+          <p className="mt-5 inline-flex rounded-full border border-emerald-300/20 bg-emerald-300/[0.08] px-4 py-2 text-lg font-bold text-emerald-200">
+            +{celebration.xp} XP
+          </p>
+        )}
+        {celebration.type === "mission" && celebration.xp === 0 && (
+          <p className="mt-4 text-xs text-slate-400">
+            XP já contabilizado pela medalha relacionada.
+          </p>
+        )}
+        {celebration.levelUpNames.length > 0 && (
+          <div
+            role="status"
+            className="mt-4 rounded-xl border border-sky-300/20 bg-sky-300/[0.06] px-4 py-3"
+          >
+            <p className="text-[10px] font-semibold tracking-wide text-sky-200">
+              SUBIU DE NÍVEL
+            </p>
+            <p className="mt-1 text-sm font-semibold text-white">
+              {celebration.levelUpNames.join(" · ")}
+            </p>
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={onContinue}
+          className="mt-6 min-h-12 w-full rounded-xl bg-emerald-400 px-5 text-sm font-semibold text-[#07111f] transition hover:bg-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
+        >
+          Continuar jornada
+        </button>
+      </section>
+    </div>
+  );
 }
 
 const ChallengeDraftContext = createContext<{
@@ -184,12 +380,20 @@ const ChallengeDraftContext = createContext<{
 } | null>(null);
 
 export function ChallengeDraftProvider({ children }: { children: ReactNode }) {
+  const router = useRouter();
   const [draft, setDraftState] = useState(emptyDraft);
   const [isHydrated, setIsHydrated] = useState(false);
   const [activeOwnerId, setActiveOwnerId] = useState<string | null>(null);
+  const [celebrations, setCelebrations] = useState<ProgressCelebration[]>([]);
+  const previousRewardsRef = useRef<{
+    ownerId: string | null;
+    xp: number;
+    missionIds: MissionId[];
+    achievementIds: AchievementId[];
+  } | null>(null);
   const setDraft: Dispatch<SetStateAction<ChallengeDraft>> = (action) => {
     setDraftState((current) =>
-      awardEligibleAchievements(
+      awardProgressRewards(
         typeof action === "function" ? action(current) : action,
       ),
     );
@@ -202,7 +406,7 @@ export function ChallengeDraftProvider({ children }: { children: ReactNode }) {
         const saved = window.localStorage.getItem(CHALLENGE_DRAFT_STORAGE_KEY);
         if (saved) {
           setDraftState(
-            awardEligibleAchievements(
+            awardProgressRewards(
               normalizeDraft(JSON.parse(saved) as ChallengeDraft),
             ),
           );
@@ -215,6 +419,53 @@ export function ChallengeDraftProvider({ children }: { children: ReactNode }) {
     }, 0);
     return () => window.clearTimeout(timeoutId);
   }, []);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    const previous = previousRewardsRef.current;
+    if (!previous || previous.ownerId !== draft.ownerId) {
+      if (previous && previous.ownerId !== draft.ownerId) {
+        setCelebrations([]);
+      }
+      previousRewardsRef.current = {
+        ownerId: draft.ownerId,
+        xp: draft.xp,
+        missionIds: draft.missionXpAwarded,
+        achievementIds: draft.achievements,
+      };
+      return;
+    }
+
+    const newCelebrations = getProgressCelebrations(
+      {
+        ownerId: previous.ownerId,
+        xp: previous.xp,
+        missionXpAwarded: previous.missionIds,
+        achievements: previous.achievementIds,
+      },
+      {
+        ownerId: draft.ownerId,
+        xp: draft.xp,
+        missionXpAwarded: draft.missionXpAwarded,
+        achievements: draft.achievements,
+      },
+    );
+    if (newCelebrations.length > 0) {
+      setCelebrations((current) => {
+        const queuedIds = new Set(current.map((item) => item.id));
+        return [
+          ...current,
+          ...newCelebrations.filter((item) => !queuedIds.has(item.id)),
+        ];
+      });
+    }
+    previousRewardsRef.current = {
+      ownerId: draft.ownerId,
+      xp: draft.xp,
+      missionIds: draft.missionXpAwarded,
+      achievementIds: draft.achievements,
+    };
+  }, [draft, isHydrated]);
 
   useEffect(() => {
     if (!hydratedRef.current) return;
@@ -267,7 +518,7 @@ export function ChallengeDraftProvider({ children }: { children: ReactNode }) {
         userId,
         emptyDraft,
       );
-      const scopedDraft = awardEligibleAchievements({
+      const scopedDraft = awardProgressRewards({
         ...accountDraft,
         ownerId: userId,
         classroomSettings,
@@ -324,6 +575,7 @@ export function ChallengeDraftProvider({ children }: { children: ReactNode }) {
         codename: current.codename,
         xp: current.xp,
         achievements: current.achievements,
+        missionXpAwarded: current.missionXpAwarded,
         classroomSettings,
         ...(classroomSettings
           ? {
@@ -335,6 +587,16 @@ export function ChallengeDraftProvider({ children }: { children: ReactNode }) {
           : {}),
       };
     });
+  }
+
+  function continueJourney() {
+    setCelebrations((current) => current.slice(1));
+    if (celebrations.length > 1) return;
+    const completedMissions = getCompletedMissions(draft);
+    const nextMission = CAMPAIGN_MISSIONS.find(
+      (mission) => !completedMissions.includes(mission.id),
+    );
+    router.push(nextMission?.href ?? "/resultado");
   }
 
   return (
@@ -350,6 +612,13 @@ export function ChallengeDraftProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
+    {celebrations[0] && (
+      <ProgressCelebrationModal
+        celebration={celebrations[0]}
+        onContinue={continueJourney}
+        onDismiss={() => setCelebrations((current) => current.slice(1))}
+      />
+    )}
     </ChallengeDraftContext.Provider>
   );
 }

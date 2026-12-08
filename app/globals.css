@@ -24,6 +24,46 @@ body {
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
+@keyframes unlock-bounce {
+  0% {
+    opacity: 0;
+    transform: scale(0.82) translateY(10px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.06) translateY(0);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes unlock-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.94) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.unlock-pop {
+  animation: unlock-pop 300ms cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+.unlock-bounce {
+  animation: unlock-bounce 700ms cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .unlock-pop,
+  .unlock-bounce {
+    animation: none !important;
+  }
+}
+
 html.theme-light {
   color-scheme: light;
   --background: #edf2f7;

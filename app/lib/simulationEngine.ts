@@ -498,6 +498,27 @@ export function createInitialSimulationState(
   };
 }
 
+export function getPortfolioInvestments(
+  state: SimulationState | null,
+  catalog: Investment[],
+  fallbackIds: readonly string[] = [],
+): Investment[] {
+  const portfolioIds = new Set(
+    Object.entries(state?.initialAllocationsCents ?? {})
+      .filter(([, amountCents]) => amountCents > 0)
+      .map(([investmentId]) => investmentId),
+  );
+  for (const decision of state?.investorDecisions ?? []) {
+    for (const trade of decision.trades) {
+      portfolioIds.add(trade.investmentId);
+    }
+  }
+  if (portfolioIds.size === 0) {
+    fallbackIds.forEach((investmentId) => portfolioIds.add(investmentId));
+  }
+  return catalog.filter((investment) => portfolioIds.has(investment.id));
+}
+
 export function simulateInvestmentPeriod(
   investment: Investment,
   appliedValueCents: number,
@@ -795,20 +816,32 @@ export function advanceSimulation(
     const simulatedPriceCents =
       previousAsset?.simulatedPriceCents ??
       roundNonNegative((investment?.price ?? 0) * 100);
-    const nextSimulatedPriceCents =
-      isUnitAsset && result.previousValueCents > 0
-        ? roundNonNegative(
-            simulatedPriceCents *
-              (1 + result.returnPercent / 100),
+    const quoteReturnPercent =
+      isUnitAsset && result.previousValueCents === 0
+        ? simulateInvestmentPeriod(
+            investment,
+            simulatedPriceCents,
+            periodYears,
+            scenario,
+            deriveInvestmentCharacteristics(investment),
+            `${state.seed}|period|${nextPeriodIndex}`,
+          ).returnPercent
+        : result.returnPercent;
+    const nextSimulatedPriceCents = isUnitAsset
+      ? roundNonNegative(
+          simulatedPriceCents * (1 + quoteReturnPercent / 100),
+        )
+      : simulatedPriceCents;
+    const marketState =
+      result.previousValueCents > 0
+        ? getAssetMarketState(
+            investment,
+            previousAsset?.marketState ?? "ACTIVE",
+            state.seed,
+            nextPeriodIndex,
+            scenario,
           )
-        : simulatedPriceCents;
-    const marketState = getAssetMarketState(
-      investment,
-      previousAsset?.marketState ?? "ACTIVE",
-      state.seed,
-      nextPeriodIndex,
-      scenario,
-    );
+        : (previousAsset?.marketState ?? "ACTIVE");
     const seededStateFactor =
       (hashString(`${state.seed}|loss|${result.investmentId}|${nextPeriodIndex}`) % 1000) /
       1000;

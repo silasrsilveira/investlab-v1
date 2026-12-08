@@ -200,7 +200,7 @@ export default function MissionValidationPanel({
 
             <p className="mt-4 text-sm leading-6 text-slate-300">
               {validation.complete
-                ? "Você cumpriu todos os requisitos do seu perfil e pode avançar para a montagem da carteira."
+                ? "Você cumpriu os requisitos do perfil. Informe os valores iniciais e revise a carteira para começar a simulação."
                 : validation.overLimitTotal > 0
                   ? `Sua seleção ultrapassa o limite de ${validation.requiredTotal}. Remova ${validation.overLimitTotal} ${
                       validation.overLimitTotal === 1
@@ -318,7 +318,7 @@ export default function MissionValidationPanel({
                     onClick={buildPortfolio}
                     className="min-h-10 rounded-lg bg-emerald-400 px-4 text-xs font-semibold text-[#07111f] transition hover:bg-emerald-300"
                   >
-                    Montar minha carteira
+                    Revisar carteira e iniciar
                   </button>
                 </>
               ) : (

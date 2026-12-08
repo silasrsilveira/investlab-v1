@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import BrandLogo from "../components/BrandLogo";
 import Footer from "../components/Footer";
@@ -139,6 +139,45 @@ export default function CarteiraPage() {
   const canAllocate = Boolean(
     profile && investments.length > 0 && initialCapitalCents > 0,
   );
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    router.replace(draft.simulationState ? "/simulacao" : "/mercado");
+  }, [draft.simulationState, isHydrated, router]);
+
+  if (!isHydrated || !draft.simulationState) {
+    return (
+      <main className="min-h-screen bg-[#07111f] px-4 py-8 text-slate-100 sm:px-6">
+        <div className="mx-auto max-w-xl rounded-3xl border border-white/10 bg-[#0c1929] p-6 text-center">
+          <h1 className="text-xl font-semibold text-white">
+            A carteira é montada no Mercado
+          </h1>
+          <p className="mt-3 text-sm leading-6 text-slate-400">
+            Escolha os ativos e informe os valores diretamente nas telas de
+            investimento.
+          </p>
+          <Link
+            href="/mercado"
+            className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-emerald-400 px-5 text-sm font-semibold text-[#07111f]"
+          >
+            Voltar ao Mercado
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  if (draft.simulationState) {
+    return (
+      <main className="min-h-screen bg-[#07111f] px-4 py-8 text-slate-100 sm:px-6">
+        <div className="mx-auto max-w-xl rounded-3xl border border-white/10 bg-[#0c1929] p-6 text-center">
+          <h1 className="text-xl font-semibold text-white">
+            Abrindo sua simulação
+          </h1>
+        </div>
+      </main>
+    );
+  }
 
   if (isHydrated && draft.initialQuizScore === null) {
     return (

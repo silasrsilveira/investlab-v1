@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:access": "node --import ./tests/ts-resolver.mjs --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/access-policy.test.ts"
+    "test:access": "node --import ./tests/ts-resolver.mjs --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/access-policy.test.ts tests/mission-campaign.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

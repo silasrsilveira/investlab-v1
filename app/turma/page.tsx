@@ -7,7 +7,10 @@ import { getAuthenticatedUser, isSupabaseConfigured } from "../lib/supabase/serv
 import SupabaseSetupNotice from "../components/SupabaseSetupNotice";
 import StudentDraftScope from "../components/StudentDraftScope";
 import ResetForeignStudentDraft from "../components/ResetForeignStudentDraft";
-import ContinueClassroomButton from "./ContinueClassroomButton";
+import MissionCampaignPanel from "../components/MissionCampaignPanel";
+import PlayerJourneySummary from "../components/PlayerJourneySummary";
+import StudentPortfolioDashboard from "../components/StudentPortfolioDashboard";
+import AchievementsPanel from "../components/AchievementsPanel";
 import JoinClassroomForm from "./JoinClassroomForm";
 import StudentSignOutButton from "./StudentSignOutButton";
 
@@ -141,16 +144,20 @@ async function StudentClassroomDashboard({
                   seed: classrooms[0].seed,
                 }}
               >
-                <ContinueClassroomButton
-                  classroomSettings={{
-                    id: classrooms[0].id,
-                    name: classrooms[0].name,
-                    initialCapitalCents: classrooms[0].initial_capital_cents,
-                    durationYears: classrooms[0].duration_years,
-                    seed: classrooms[0].seed,
-                  }}
-                  participantName={participants[0]?.display_name ?? ""}
-                />
+                <StudentPortfolioDashboard />
+                <section className="mt-6" aria-labelledby="my-journey-title">
+                  <h2
+                    id="my-journey-title"
+                    className="mb-4 text-xl font-semibold text-white"
+                  >
+                    Minha Jornada
+                  </h2>
+                  <PlayerJourneySummary />
+                  <MissionCampaignPanel
+                    participantName={participants[0]?.display_name ?? ""}
+                  />
+                  <AchievementsPanel />
+                </section>
               </StudentDraftScope>
             )}
           </div>

@@ -1,6 +1,9 @@
 "use client";
 
 import { useChallengeDraft } from "../lib/challenge-draft";
+import { PLAYER_LEVELS } from "../lib/playerLevels";
+
+export { PLAYER_LEVELS } from "../lib/playerLevels";
 
 export const PLAYER_AVATARS = [
   { id: "bull", emoji: "🐂", label: "Touro", tone: "bg-emerald-400/10" },
@@ -9,13 +12,6 @@ export const PLAYER_AVATARS = [
   { id: "bear", emoji: "🐻", label: "Urso", tone: "bg-orange-400/10" },
   { id: "lion", emoji: "🦁", label: "Leão", tone: "bg-yellow-400/10" },
   { id: "shark", emoji: "🦈", label: "Tubarão", tone: "bg-violet-400/10" },
-] as const;
-
-export const PLAYER_LEVELS = [
-  { name: "Estagiário", minXp: 0 },
-  { name: "Analista", minXp: 100 },
-  { name: "Gestor", minXp: 500 },
-  { name: "Lenda da Faria Lima", minXp: 1000 },
 ] as const;
 
 export default function PlayerProfile({

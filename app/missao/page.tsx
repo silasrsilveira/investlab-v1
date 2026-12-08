@@ -13,6 +13,7 @@ import {
   isInvestmentProfile,
 } from "../lib/investment-categories";
 import { REQUIRED_TOTAL } from "../lib/market-mission";
+import MissionCampaignPanel from "../components/MissionCampaignPanel";
 
 const macroCategoryIcons = {
   fixedIncome: {
@@ -135,29 +136,7 @@ export default function MissaoPage() {
         </header>
 
         <div className="mx-auto w-full max-w-5xl flex-1 py-8 sm:py-12">
-          <div className="mb-8 rounded-2xl border border-white/[0.08] bg-[#0c1929]/75 p-5 sm:mb-10 sm:flex sm:items-center sm:gap-6 sm:px-6 sm:py-5">
-            <div className="flex shrink-0 items-center justify-between gap-4 sm:block">
-              <div className="text-[11px] font-semibold tracking-[0.16em] text-emerald-300">
-                ETAPA 2 DE 4
-              </div>
-              <div className="text-sm font-medium text-slate-200 sm:mt-1.5">
-                Sua missão
-              </div>
-            </div>
-            <div
-              className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/[0.08] sm:mt-0 sm:flex-1"
-              role="progressbar"
-              aria-label="Progresso do desafio"
-              aria-valuemin={1}
-              aria-valuemax={4}
-              aria-valuenow={2}
-            >
-              <div className="h-full w-2/4 rounded-full bg-gradient-to-r from-sky-400 to-emerald-300" />
-            </div>
-            <span className="mt-2 hidden shrink-0 text-xs text-slate-500 sm:block">
-              50% concluído
-            </span>
-          </div>
+          <MissionCampaignPanel />
 
           <section className="mb-7 sm:mb-9">
             <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-300/[0.07] px-3 py-1.5 text-[11px] font-medium tracking-wide text-emerald-200">

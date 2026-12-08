@@ -216,6 +216,13 @@ test("BUY reduces cash and updates average cost", () => {
     (next.assets.find((asset) => asset.investmentId === investment.id)?.units ?? 0) >
       (latest.assets.find((asset) => asset.investmentId === investment.id)?.units ?? 0),
   );
+  const recordedDecision = result.state.investorDecisions.at(-1);
+  const recordedTrade = recordedDecision?.trades[0];
+  assert.equal(recordedDecision?.type, "BUY");
+  assert.equal(recordedDecision?.trades.length, 1);
+  assert.ok(recordedTrade);
+  assert.equal(recordedTrade.investmentId, investment.id);
+  assert.equal(recordedTrade.valueCents, recordedTrade.quantity * recordedTrade.priceCents);
 });
 
 test("SELL rejects quantities above the current position", () => {
@@ -241,6 +248,80 @@ test("SELL rejects quantities above the current position", () => {
     25,
   );
   assert.match(result.error ?? "", /mais unidades/i);
+});
+
+test("the full catalog remains tradable and unheld unit prices follow seeded rounds", () => {
+  const stocks = INVESTMENTS.filter(
+    (investment) => investment.subcategory === "Ações",
+  );
+  const initialInvestment = stocks[0];
+  const availableInvestment = stocks[1];
+  const fixedIncomeInvestment = INVESTMENTS.find(
+    (investment) => investment.subcategory === "CDB",
+  )!;
+  const initialAllocations = { [initialInvestment.id]: 100_000 };
+  const state = createInitialSimulationState(
+    "full-catalog-broker-test",
+    INVESTMENTS,
+    initialAllocations,
+    5_000_000,
+  );
+  const initialPrice = state.history[0].assets.find(
+    (asset) => asset.investmentId === availableInvestment.id,
+  )?.simulatedPriceCents;
+  const advanced = advanceSimulation(state, INVESTMENTS).state;
+  const updatedPrice = advanced.history.at(-1)?.assets.find(
+    (asset) => asset.investmentId === availableInvestment.id,
+  )?.simulatedPriceCents;
+  const repeatedAdvance = advanceSimulation(
+    createInitialSimulationState(
+      "full-catalog-broker-test",
+      INVESTMENTS,
+      initialAllocations,
+      5_000_000,
+    ),
+    INVESTMENTS,
+  ).state;
+  const repeatedPrice = repeatedAdvance.history.at(-1)?.assets.find(
+    (asset) => asset.investmentId === availableInvestment.id,
+  )?.simulatedPriceCents;
+
+  assert.equal(state.history[0].assets.length, INVESTMENTS.length);
+  assert.notEqual(updatedPrice, initialPrice);
+  assert.equal(updatedPrice, repeatedPrice);
+
+  const trade = executeTradingDecision(
+    state,
+    INVESTMENTS,
+    "BUY",
+    [
+      { investmentId: availableInvestment.id, quantity: 1 },
+      { investmentId: fixedIncomeInvestment.id, amountCents: 100_000 },
+    ],
+    [],
+    "Quero diversificar usando o saldo disponível da simulação.",
+    null,
+    25,
+  );
+  assert.equal(trade.error, null);
+  const tradeSnapshot = trade.state.history.at(-1)!;
+  assert.ok(tradeSnapshot.cashCents < state.history[0].cashCents);
+  assert.ok(
+    (tradeSnapshot.assets.find(
+      (asset) => asset.investmentId === availableInvestment.id,
+    )?.units ?? 0) > 0,
+  );
+  assert.equal(
+    tradeSnapshot.assets.find(
+      (asset) => asset.investmentId === fixedIncomeInvestment.id,
+    )?.valueCents,
+    100_000,
+  );
+  assert.equal(
+    tradeSnapshot.categories.find((category) => category.id === "fixedIncome")
+      ?.valueCents,
+    100_000,
+  );
 });
 
 test("BUY rejects orders above available cash without changing the state", () => {

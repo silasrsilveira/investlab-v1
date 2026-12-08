@@ -11,18 +11,31 @@ import { INVESTMENTS } from "../data/investments";
 import { useChallengeDraft } from "../lib/challenge-draft";
 import { createJourneyReport } from "../lib/journeyReport";
 import { formatCurrencyFromCents, formatPercentage } from "../lib/portfolio-allocation";
+import { getPortfolioInvestments } from "../lib/simulationEngine";
 
 export default function ResultPage() {
   const { draft, resetDraft } = useChallengeDraft();
   const router = useRouter();
   const [newJourneyOpen, setNewJourneyOpen] = useState(false);
+  const trackedInvestments = useMemo(
+    () => {
+      const trackedIds = new Set(
+        draft.simulationState?.history.at(-1)?.assets.map(
+          (asset) => asset.investmentId,
+        ) ?? draft.selectedInvestmentIds,
+      );
+      return INVESTMENTS.filter((investment) => trackedIds.has(investment.id));
+    },
+    [draft.selectedInvestmentIds, draft.simulationState],
+  );
   const investments = useMemo(
     () =>
-      draft.selectedInvestmentIds.flatMap((id) => {
-        const investment = INVESTMENTS.find((item) => item.id === id);
-        return investment ? [investment] : [];
-      }),
-    [draft.selectedInvestmentIds],
+      getPortfolioInvestments(
+        draft.simulationState,
+        trackedInvestments,
+        draft.selectedInvestmentIds,
+      ),
+    [draft.selectedInvestmentIds, draft.simulationState, trackedInvestments],
   );
   const report = useMemo(() => {
     if (!draft.simulationState) return null;

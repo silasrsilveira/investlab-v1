@@ -13,6 +13,7 @@ import {
   advanceSimulation,
   applyReinvestment,
   getLargestPeriodContributions,
+  getPortfolioInvestments,
   SIMULATION_PERIODS,
   type ReinvestmentInput,
   type SimulationSnapshot,
@@ -32,12 +33,23 @@ export default function SimulationPage() {
   const [incomeModalOpen, setIncomeModalOpen] = useState(false);
   const simulation = draft.simulationState;
   const investments = useMemo(
+    () => {
+      const trackedIds = new Set(
+        simulation?.history.at(-1)?.assets.map((asset) => asset.investmentId) ??
+          draft.selectedInvestmentIds,
+      );
+      return INVESTMENTS.filter((investment) => trackedIds.has(investment.id));
+    },
+    [draft.selectedInvestmentIds, simulation],
+  );
+  const portfolioInvestments = useMemo(
     () =>
-      draft.selectedInvestmentIds.flatMap((id) => {
-        const investment = INVESTMENTS.find((item) => item.id === id);
-        return investment ? [investment] : [];
-      }),
-    [draft.selectedInvestmentIds],
+      getPortfolioInvestments(
+        simulation,
+        investments,
+        draft.selectedInvestmentIds,
+      ),
+    [draft.selectedInvestmentIds, investments, simulation],
   );
   const snapshot = simulation?.history.at(-1);
   const previousSnapshot =
@@ -46,7 +58,7 @@ export default function SimulationPage() {
       : null;
   const contributionLeaders =
     snapshot && snapshot.periodIndex > 0
-      ? getLargestPeriodContributions(snapshot, investments)
+      ? getLargestPeriodContributions(snapshot, portfolioInvestments)
       : null;
 
   function advanceTime() {
@@ -103,14 +115,14 @@ export default function SimulationPage() {
               Sua simulação ainda não foi iniciada
             </h1>
             <p className="mt-3 text-sm leading-6 text-slate-400">
-              Volte à carteira e inicie a jornada para acompanhar a evolução dos
+              Volte ao mercado e inicie a jornada para acompanhar a evolução dos
               investimentos selecionados.
             </p>
             <Link
-              href="/carteira"
+              href="/mercado"
               className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-emerald-400 px-5 text-sm font-semibold text-[#07111f] transition hover:bg-emerald-300"
             >
-              Voltar à carteira
+              Voltar ao mercado
             </Link>
           </div>
         </div>
@@ -157,10 +169,16 @@ export default function SimulationPage() {
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
               <Link
-                href="/carteira"
+                href="/mercado"
                 className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/10 px-4 text-sm font-semibold text-slate-300 transition hover:bg-white/[0.04]"
               >
-                Voltar à carteira
+                Voltar ao mercado
+              </Link>
+              <Link
+                href="/home-broker"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-sky-300/20 px-4 text-sm font-semibold text-sky-200 transition hover:bg-sky-300/[0.05]"
+              >
+                Abrir Home Broker
               </Link>
               <button
                 type="button"
@@ -363,7 +381,7 @@ export default function SimulationPage() {
                 <span>Rendimentos</span>
               </div>
               <ul className="divide-y divide-white/[0.06]">
-                {investments.map((investment) => {
+                {portfolioInvestments.map((investment) => {
                   const initialCents =
                     simulation.initialAllocationsCents[investment.id] ?? 0;
                   const asset = snapshot.assets.find(
@@ -414,7 +432,7 @@ export default function SimulationPage() {
         <EventDecisionModal
           event={simulation.pendingEvent}
           snapshot={snapshot}
-          investments={investments}
+          investments={portfolioInvestments}
           profile={isInvestmentProfile(draft.profile) ? draft.profile : null}
           onConfirm={(type, buys, sells, justification) => {
             if (!simulation.pendingEvent || simulation.confirmedEvent) {
@@ -426,7 +444,7 @@ export default function SimulationPage() {
                 : 20;
             const result = executeTradingDecision(
               simulation,
-              investments,
+              portfolioInvestments,
               type,
               buys,
               sells,
@@ -450,7 +468,7 @@ export default function SimulationPage() {
       {incomeModalOpen && (
         <ReinvestmentModal
           snapshot={snapshot}
-          investments={investments}
+          investments={portfolioInvestments}
           profile={isInvestmentProfile(draft.profile) ? draft.profile : null}
           onClose={() => setIncomeModalOpen(false)}
           onConfirm={(input) => {
@@ -463,7 +481,7 @@ export default function SimulationPage() {
             const result = applyReinvestment(simulation, {
               ...input,
               profileMaximumPercent,
-              investments,
+              investments: portfolioInvestments,
             });
             if (result.error) return result;
             setDraft((current) => ({

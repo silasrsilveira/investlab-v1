@@ -31,6 +31,17 @@ import {
   validateMissionSelection,
 } from "../lib/market-mission";
 import { useChallengeDraft } from "../lib/challenge-draft";
+import {
+  calculatePortfolioAllocation,
+  formatCurrencyFromCents,
+  getAllocationInputError,
+  getInitialCapitalCents,
+  parseCurrencyToCents,
+} from "../lib/portfolio-allocation";
+import {
+  createInitialSimulationState,
+  createSimulationSeed,
+} from "../lib/simulationEngine";
 import type { Investment } from "../types/investment";
 import { getInvestmentComparisonGroup } from "../types/investment";
 
@@ -40,15 +51,9 @@ const profileLabels = {
   arrojado: "Arrojado",
 } as const;
 
-const currency = new Intl.NumberFormat("pt-BR", {
-  style: "currency",
-  currency: "BRL",
-  maximumFractionDigits: 2,
-});
-
 export default function MercadoPage() {
   const router = useRouter();
-  const { draft, setDraft } = useChallengeDraft();
+  const { draft, isHydrated, setDraft } = useChallengeDraft();
   const [activeMacroCategory, setActiveMacroCategory] =
     useState<Investment["macroCategory"] | null>(null);
   const [activeSubcategory, setActiveSubcategory] = useState<string | null>(
@@ -63,6 +68,7 @@ export default function MercadoPage() {
   const [comparisonIds, setComparisonIds] = useState<string[]>([]);
   const [comparisonOpen, setComparisonOpen] = useState(false);
   const [selectionOpen, setSelectionOpen] = useState(false);
+  const [startReviewOpen, setStartReviewOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
 
   const profile = isInvestmentProfile(draft.profile) ? draft.profile : null;
@@ -80,6 +86,27 @@ export default function MercadoPage() {
     selectedInvestments,
   );
   const missionComplete = missionValidation.complete;
+  const initialCapitalCents = getInitialCapitalCents(
+    draft.capitalChoice,
+    draft.customCapital,
+  );
+  const portfolioAllocation = useMemo(
+    () =>
+      profile
+        ? calculatePortfolioAllocation(
+            selectedInvestments,
+            draft.investmentAllocations,
+            initialCapitalCents,
+            profile,
+          )
+        : null,
+    [
+      draft.investmentAllocations,
+      initialCapitalCents,
+      profile,
+      selectedInvestments,
+    ],
+  );
   const completedCategories = new Set(
     missionValidation.categories
       .filter((category) => category.complete)
@@ -133,10 +160,76 @@ export default function MercadoPage() {
     setComparisonIds([]);
   }
 
+  function openInvestmentAnalysis(investment: Investment) {
+    setDraft((current) => ({
+      ...current,
+      analyzedInvestmentIds: current.analyzedInvestmentIds.includes(
+        investment.id,
+      )
+        ? current.analyzedInvestmentIds
+        : [...current.analyzedInvestmentIds, investment.id],
+    }));
+    setAnalysisInvestment(investment);
+  }
+
   function buildPortfolio() {
-    router.push(
-      draft.initialQuizScore === null ? "/quiz/inicial" : "/carteira",
+    if (!missionComplete) return;
+    if (!portfolioAllocation?.complete) {
+      setSelectionOpen(true);
+      return;
+    }
+    if (draft.initialQuizScore === null) {
+      router.push("/quiz/inicial");
+      return;
+    }
+    setSelectionOpen(false);
+    setStartReviewOpen(true);
+  }
+
+  function startSimulation() {
+    if (
+      !portfolioAllocation?.complete ||
+      portfolioAllocation.assets.length !== REQUIRED_TOTAL ||
+      !missionComplete ||
+      draft.initialQuizScore === null
+    ) {
+      return;
+    }
+
+    const allocationsCents = Object.fromEntries(
+      portfolioAllocation.assets.map((asset) => [
+        asset.investment.id,
+        asset.amountCents,
+      ]),
     );
+    const seed =
+      draft.classroomSettings?.seed ??
+      createSimulationSeed(
+        draft.name,
+        initialCapitalCents,
+        selectedInvestments,
+        allocationsCents,
+      );
+    const simulationState = createInitialSimulationState(
+      seed,
+      INVESTMENTS,
+      allocationsCents,
+      initialCapitalCents,
+    );
+
+    setDraft((current) => ({ ...current, simulationState }));
+    setStartReviewOpen(false);
+    router.push("/simulacao");
+  }
+
+  function updateAllocation(investment: Investment, value: string) {
+    setDraft((current) => ({
+      ...current,
+      investmentAllocations: {
+        ...current.investmentAllocations,
+        [investment.id]: value,
+      },
+    }));
   }
 
   function returnToMacroCategories() {
@@ -261,13 +354,8 @@ export default function MercadoPage() {
         null
       : null;
 
-  const capitalValue =
-    draft.capitalChoice === "outro"
-      ? Number(draft.customCapital)
-      : Number(draft.capitalChoice || 0);
-
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#07111f] text-slate-100">
+    <main className="relative min-h-screen overflow-hidden bg-[#07111f] pb-20 text-slate-100">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_78%_10%,rgba(30,99,190,0.16),transparent_36%),radial-gradient(ellipse_at_12%_82%,rgba(16,185,129,0.08),transparent_32%)]"
@@ -282,13 +370,6 @@ export default function MercadoPage() {
           <BrandLogo />
           <div className="flex items-center gap-3">
             <ThemeToggle />
-            <button
-              type="button"
-              onClick={() => setSelectionOpen(true)}
-              className="hidden min-h-9 items-center gap-2 rounded-lg border border-emerald-300/20 bg-emerald-300/[0.05] px-3 text-xs font-medium text-emerald-100 transition hover:bg-emerald-300/[0.1] xl:inline-flex"
-            >
-              Minha seleção ({selectedInvestments.length})
-            </button>
             {!activeMacroCategory && (
               <Link
                 href="/missao"
@@ -306,7 +387,7 @@ export default function MercadoPage() {
               <div className="flex items-center gap-4">
                 <div>
                   <div className="text-[10px] font-semibold tracking-[0.16em] text-emerald-300">
-                    ETAPA 3 DE 4
+                    ETAPA 3 · MERCADO E CARTEIRA
                   </div>
                   <div className="mt-0.5 text-sm font-medium text-slate-200">
                     Mercado
@@ -335,13 +416,13 @@ export default function MercadoPage() {
                   </div>
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center sm:gap-5">
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-5">
                 <div>
                   <div className="text-[9px] uppercase tracking-wide text-slate-500 sm:text-[10px]">
-                    Capital disponível
+                    Capital inicial
                   </div>
                   <div className="mt-0.5 text-xs font-semibold text-slate-100 sm:text-sm">
-                    {currency.format(Number.isFinite(capitalValue) ? capitalValue : 0)}
+                    {formatCurrencyFromCents(initialCapitalCents)}
                   </div>
                 </div>
                 <div>
@@ -350,6 +431,22 @@ export default function MercadoPage() {
                   </div>
                   <div className="mt-0.5 text-xs font-semibold text-slate-100 sm:text-sm">
                     {profile ? profileLabels[profile] : "Não configurado"}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[9px] uppercase tracking-wide text-slate-500 sm:text-[10px]">
+                    Investido
+                  </div>
+                  <div className="mt-0.5 text-xs font-semibold text-slate-100 sm:text-sm">
+                    {formatCurrencyFromCents(portfolioAllocation?.investedCents ?? 0)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[9px] uppercase tracking-wide text-slate-500 sm:text-[10px]">
+                    Disponível
+                  </div>
+                  <div className="mt-0.5 text-xs font-semibold text-emerald-300 sm:text-sm">
+                    {formatCurrencyFromCents(portfolioAllocation?.cashCents ?? initialCapitalCents)}
                   </div>
                 </div>
                 <div>
@@ -604,24 +701,112 @@ export default function MercadoPage() {
                         comparisonGroup === null ||
                         comparisonGroup ===
                           getInvestmentComparisonGroup(investment);
+                      const allocationDetails =
+                        portfolioAllocation?.assets.find(
+                          (asset) => asset.investment.id === investment.id,
+                        );
+                      const allocationError =
+                        selected && profile
+                          ? getAllocationInputError(
+                              draft.investmentAllocations[investment.id] ?? "",
+                              investment,
+                              selectedInvestments,
+                              draft.investmentAllocations,
+                              initialCapitalCents,
+                              profile,
+                            )
+                          : null;
+                      const allocationValueCents = parseCurrencyToCents(
+                        draft.investmentAllocations[investment.id] ?? "",
+                      );
+                      const minimumDisplayCents =
+                        allocationDetails?.minimumCents ||
+                        Math.round(investment.price * 100);
                       return (
-                        <InvestmentCard
-                          key={investment.id}
-                          investment={investment}
-                          selected={selected}
-                          locked={locked}
-                          selectionLimitMessage={selectionLimitMessage}
-                          compareChecked={comparisonIds.includes(investment.id)}
-                          compareDisabled={
-                            locked ||
-                            (!comparisonIds.includes(investment.id) &&
-                              (comparisonIds.length >= 4 ||
-                                !isCompareGroupCompatible))
-                          }
-                          onAnalyze={setAnalysisInvestment}
-                          onToggleSelection={toggleInvestment}
-                          onToggleComparison={toggleComparison}
-                        />
+                        <div key={investment.id} className="flex flex-col gap-2">
+                          <InvestmentCard
+                            investment={investment}
+                            selected={selected}
+                            locked={locked}
+                            selectionLimitMessage={selectionLimitMessage}
+                            compareChecked={comparisonIds.includes(investment.id)}
+                            compareDisabled={
+                              locked ||
+                              (!comparisonIds.includes(investment.id) &&
+                                (comparisonIds.length >= 4 ||
+                                  !isCompareGroupCompatible))
+                            }
+                            onAnalyze={openInvestmentAnalysis}
+                            onToggleSelection={toggleInvestment}
+                            onToggleComparison={toggleComparison}
+                          />
+                          {selected && (
+                            <div className="rounded-xl border border-emerald-300/15 bg-[#0c1929]/70 p-3">
+                              <label
+                                htmlFor={`allocation-${investment.id}`}
+                                className="block text-xs font-medium text-slate-200"
+                              >
+                                {investment.macroCategory === "fixedIncome"
+                                  ? "Valor da aplicação inicial"
+                                  : "Valor inicial a investir"}
+                              </label>
+                              <div className="mt-2 flex items-center rounded-lg border border-white/10 bg-[#081321] focus-within:border-emerald-300/40">
+                                <span className="pl-3 text-xs text-slate-500">R$</span>
+                                <input
+                                  id={`allocation-${investment.id}`}
+                                  type="text"
+                                  inputMode="decimal"
+                                  autoComplete="off"
+                                  value={
+                                    draft.investmentAllocations[investment.id] ??
+                                    ""
+                                  }
+                                  onChange={(event) =>
+                                    updateAllocation(investment, event.target.value)
+                                  }
+                                  aria-invalid={Boolean(
+                                    allocationError ||
+                                      allocationDetails?.belowMinimum ||
+                                      allocationDetails?.aboveMaximum,
+                                  )}
+                                  className="w-full rounded-lg bg-transparent px-3 py-2.5 text-sm text-slate-100 outline-none placeholder:text-slate-600"
+                                  placeholder="0,00"
+                                />
+                              </div>
+                              <p className="mt-2 text-[10px] leading-4 text-slate-500">
+                                {allocationDetails?.minimumCents
+                                  ? "Aplicação mínima: "
+                                  : "Preço unitário: "}
+                                {formatCurrencyFromCents(minimumDisplayCents)}{" "}
+                                · Limite: {formatCurrencyFromCents(
+                                  allocationDetails?.maximumCents ?? 0,
+                                )}
+                              </p>
+                              {allocationError === "concentration" ||
+                              allocationDetails?.aboveMaximum ? (
+                                <p className="mt-1 text-[10px] text-amber-200">
+                                  O valor ultrapassa o limite de concentração do perfil.
+                                </p>
+                              ) : allocationError === "insufficient-capital" ||
+                                portfolioAllocation?.hasInsufficientCapital ? (
+                                <p className="mt-1 text-[10px] text-amber-200">
+                                  O total informado ultrapassa o capital inicial.
+                                </p>
+                              ) : allocationDetails?.belowMinimum ? (
+                                <p className="mt-1 text-[10px] text-amber-200">
+                                  Informe pelo menos{" "}
+                                  {formatCurrencyFromCents(
+                                    allocationDetails.minimumCents,
+                                  )}.
+                                </p>
+                              ) : allocationValueCents > 0 ? (
+                                <p className="mt-1 text-[10px] text-emerald-200">
+                                  Alocação registrada na carteira.
+                                </p>
+                              ) : null}
+                            </div>
+                          )}
+                        </div>
                       );
                     })}
                   </div>
@@ -730,15 +915,21 @@ export default function MercadoPage() {
             <div className="flex flex-col items-stretch gap-2 sm:items-end">
               <button
                 type="button"
-                disabled={!missionComplete}
+                disabled={!missionComplete || !isHydrated}
                 onClick={buildPortfolio}
                 className="min-h-11 rounded-xl bg-emerald-400 px-5 text-sm font-semibold text-[#07111f] transition hover:bg-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400 disabled:hover:bg-slate-700"
               >
-                Montar minha carteira
+                {portfolioAllocation?.complete
+                  ? draft.initialQuizScore === null
+                    ? "Fazer quiz e revisar carteira"
+                    : "Revisar carteira e iniciar"
+                  : "Distribua o capital nos investimentos"}
               </button>
               <span aria-live="polite" className="text-center text-[11px] text-slate-500 sm:text-right">
                 {missionComplete
-                  ? "Regras do perfil cumpridas."
+                  ? portfolioAllocation?.complete
+                    ? "Valores e limites validados."
+                    : "Informe os valores nos investimentos selecionados."
                   : missionValidation.overLimitTotal > 0
                     ? `Remova ${missionValidation.overLimitTotal} investimento(s) para respeitar o limite total.`
                     : `Complete os requisitos pendentes para continuar${missionValidation.remainingTotal > 0 ? ` (${missionValidation.remainingTotal} escolhas)` : ""}.`}
@@ -784,10 +975,10 @@ export default function MercadoPage() {
       <button
         type="button"
         onClick={() => setSelectionOpen(true)}
-        className="fixed right-4 bottom-4 z-40 inline-flex min-h-12 items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-400 px-5 text-sm font-semibold text-[#07111f] shadow-xl shadow-black/30 transition hover:bg-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 xl:hidden"
+        className="fixed right-4 bottom-4 z-40 inline-flex min-h-12 items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-400 px-5 text-sm font-semibold text-[#07111f] shadow-xl shadow-black/30 transition hover:bg-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
       >
         <SelectionIcon />
-        Minha seleção ({selectedInvestments.length})
+        Resumo da carteira ({selectedInvestments.length})
       </button>
 
       {analysisInvestment && (
@@ -825,7 +1016,7 @@ export default function MercadoPage() {
                   {missionValidation.validTotal}/{missionValidation.requiredTotal} SELECIONADOS
                 </div>
                 <h2 id="selection-title" className="mt-1 text-lg font-semibold text-white">
-                  Minha seleção
+                  Resumo da carteira
                 </h2>
               </div>
               <button
@@ -837,6 +1028,46 @@ export default function MercadoPage() {
                 <CloseIcon />
               </button>
             </div>
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              <SummaryMetric
+                label="Capital"
+                value={formatCurrencyFromCents(initialCapitalCents)}
+              />
+              <SummaryMetric
+                label="Investido"
+                value={formatCurrencyFromCents(
+                  portfolioAllocation?.investedCents ?? 0,
+                )}
+              />
+              <SummaryMetric
+                label="Disponível"
+                value={formatCurrencyFromCents(
+                  portfolioAllocation?.cashCents ?? initialCapitalCents,
+                )}
+              />
+            </div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-3">
+              {(portfolioAllocation?.categories ?? []).map((category) => (
+                <SummaryMetric
+                  key={category.id}
+                  label={category.name}
+                  value={`${formatCurrencyFromCents(category.amountCents)} · ${category.percentage.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`}
+                />
+              ))}
+            </div>
+            {portfolioAllocation && !portfolioAllocation.complete && (
+              <p className="mt-3 rounded-lg border border-amber-300/15 bg-amber-300/[0.04] px-3 py-2 text-[11px] leading-5 text-amber-100/80">
+                {portfolioAllocation.hasMissingAllocations
+                  ? "Informe um valor positivo para cada ativo selecionado."
+                  : portfolioAllocation.hasMinimumErrors
+                    ? "Respeite a aplicação mínima indicada em cada investimento."
+                    : portfolioAllocation.hasConcentrationErrors
+                      ? "Reduza os valores que ultrapassam o limite por ativo."
+                      : portfolioAllocation.hasInsufficientCapital
+                        ? "O total investido ultrapassa o capital inicial."
+                        : "Revise os valores antes de iniciar."}
+              </p>
+            )}
             {selectedInvestments.length > 0 ? (
               <ul className="mt-5 space-y-2">
                 {selectedInvestments.map((investment) => (
@@ -850,6 +1081,13 @@ export default function MercadoPage() {
                       </div>
                       <div className="mt-0.5 truncate text-xs text-slate-400">
                         {investment.name}
+                      </div>
+                      <div className="mt-1 text-[10px] text-emerald-200">
+                        {formatCurrencyFromCents(
+                          parseCurrencyToCents(
+                            draft.investmentAllocations[investment.id] ?? "",
+                          ),
+                        )}
                       </div>
                     </div>
                     <button
@@ -870,7 +1108,102 @@ export default function MercadoPage() {
           </section>
         </div>
       )}
+      {startReviewOpen && portfolioAllocation && (
+        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-[#020812]/80 p-0 backdrop-blur-sm sm:items-center sm:p-5">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="start-review-title"
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl border border-white/10 bg-[#0a1726] p-5 shadow-2xl shadow-black/50 sm:rounded-3xl sm:p-7"
+          >
+            <p className="text-[10px] font-semibold tracking-[0.18em] text-emerald-300">
+              REVISÃO DA CARTEIRA
+            </p>
+            <h2
+              id="start-review-title"
+              className="mt-1 text-lg font-semibold text-white sm:text-xl"
+            >
+              Confirme sua carteira para iniciar
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-slate-400">
+              Sua seleção e os valores informados serão usados como ponto de
+              partida. O restante do catálogo ficará disponível no Home Broker.
+            </p>
+            <div className="mt-5 grid grid-cols-3 gap-2">
+              <SummaryMetric
+                label="Capital inicial"
+                value={formatCurrencyFromCents(initialCapitalCents)}
+              />
+              <SummaryMetric
+                label="Investido"
+                value={formatCurrencyFromCents(
+                  portfolioAllocation.investedCents,
+                )}
+              />
+              <SummaryMetric
+                label="Caixa disponível"
+                value={formatCurrencyFromCents(
+                  portfolioAllocation.cashCents,
+                )}
+              />
+            </div>
+            <ul className="mt-4 max-h-56 divide-y divide-white/[0.06] overflow-y-auto rounded-xl border border-white/[0.08]">
+              {portfolioAllocation.assets.map((asset) => (
+                <li
+                  key={asset.investment.id}
+                  className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium text-slate-200">
+                      {asset.investment.name}
+                    </span>
+                    <span className="text-[10px] text-slate-500">
+                      {asset.investment.code}
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-semibold text-emerald-200">
+                    {formatCurrencyFromCents(asset.amountCents)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setStartReviewOpen(false)}
+                className="min-h-11 rounded-lg border border-white/10 px-4 text-sm font-medium text-slate-300 transition hover:bg-white/[0.04]"
+              >
+                Continuar ajustando
+              </button>
+              <button
+                type="button"
+                onClick={startSimulation}
+                disabled={
+                  !portfolioAllocation.complete ||
+                  draft.initialQuizScore === null
+                }
+                className="min-h-11 rounded-lg bg-emerald-400 px-5 text-sm font-semibold text-[#07111f] transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400"
+              >
+                Iniciar desafio
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </main>
+  );
+}
+
+function SummaryMetric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0c1929]/80 px-2.5 py-2">
+      <div className="truncate text-[9px] text-slate-500 sm:text-[10px]">
+        {label}
+      </div>
+      <div className="mt-1 truncate text-[10px] font-semibold text-slate-100 sm:text-xs">
+        {value}
+      </div>
+    </div>
   );
 }
 
