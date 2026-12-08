@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import BrandLogo from "../components/BrandLogo";
 import EconomicNewsArticle from "../components/EconomicNewsArticle";
 import InvestorCard from "../components/InvestorCard";
+import { PLAYER_AVATARS, PLAYER_LEVELS } from "../components/PlayerProfile";
 import ThemeToggle from "../components/ThemeToggle";
 import { INVESTMENTS } from "../data/investments";
 import { useChallengeDraft } from "../lib/challenge-draft";
@@ -112,6 +113,47 @@ export default function ResultPage() {
     );
   }
 
+  const isRpgJourneyActive =
+    draft.rpgPortfolioInitialized ||
+    draft.villageQuestCompleted ||
+    draft.villageChallengeAnswers.length > 0 ||
+    draft.fixedIncomeQuestCompleted ||
+    draft.fixedIncomeChallengeAnswers.length > 0 ||
+    draft.stockCityQuestCompleted ||
+    draft.realEstateQuestCompleted ||
+    draft.cryptoValleyQuestCompleted ||
+    draft.crisisTerritoryQuestCompleted ||
+    draft.investorTowerChallengeAnswers.length > 0;
+  if (
+    isRpgJourneyActive &&
+    draft.investorTowerChallengeAnswers.length < 5
+  ) {
+    return (
+      <main className="min-h-screen bg-[#07111f] px-4 py-8 text-slate-100">
+        <div className="mx-auto max-w-xl">
+          <header className="mb-8 flex justify-center">
+            <BrandLogo />
+          </header>
+          <div className="rounded-3xl border border-amber-300/20 bg-[#0c1929] p-6 text-center">
+            <h1 className="text-2xl font-semibold text-white">
+              O Conselho ainda aguarda sua apresentação
+            </h1>
+            <p className="mt-3 text-sm leading-6 text-slate-400">
+              Conclua as conversas do Conselho dos Investidores antes de ver a
+              cerimônia final.
+            </p>
+            <Link
+              href="/torre-investidor"
+              className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-amber-300 px-5 text-sm font-semibold text-[#07111f]"
+            >
+              Voltar à Torre
+            </Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
   if (draft.initialQuizScore === null || draft.finalQuizScore === null) {
     const quizHref =
       draft.initialQuizScore === null ? "/quiz/inicial" : "/quiz/final";
@@ -150,6 +192,17 @@ export default function ResultPage() {
     1,
     ...history.map((snapshot) => snapshot.portfolioValueCents),
   );
+  const avatar =
+    PLAYER_AVATARS.find((item) => item.id === draft.avatarId) ??
+    PLAYER_AVATARS[0];
+  const levelIndex = PLAYER_LEVELS.reduce(
+    (current, item, index) => (draft.xp >= item.minXp ? index : current),
+    0,
+  );
+  const playerTitle = draft.achievements.includes("investlab-legend")
+    ? "Lenda do InvestLab"
+    : PLAYER_LEVELS[levelIndex].name;
+  const platinumEarned = draft.achievements.includes("rpg-platinum");
 
   return (
     <main className="min-h-screen bg-[#07111f] px-4 pb-10 text-slate-100 sm:px-6">
@@ -169,6 +222,47 @@ export default function ResultPage() {
           <p className="mt-2 text-sm leading-6 text-slate-400">
             O relatório considera os snapshots, transações e decisões registrados durante os 10 anos.
           </p>
+
+          <section className="mt-6 rounded-3xl border border-amber-300/25 bg-gradient-to-br from-amber-300/[0.09] via-[#0c1929] to-violet-300/[0.05] p-5 sm:p-7">
+            <div className="flex flex-wrap items-center gap-4">
+              <span
+                className={`grid size-16 place-items-center rounded-2xl border border-amber-300/20 text-4xl ${avatar.tone}`}
+                aria-hidden="true"
+              >
+                {avatar.emoji}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-bold tracking-[0.18em] text-amber-200">
+                  CERIMÔNIA DE CONCLUSÃO
+                </p>
+                <h2 className="mt-1 break-words text-xl font-bold text-white sm:text-2xl">
+                  {draft.codename.trim() || draft.name || "Investidor"}
+                </h2>
+                <p className="mt-1 text-sm font-semibold text-amber-100">
+                  {playerTitle}
+                </p>
+              </div>
+            </div>
+            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              <Metric
+                label="XP conquistado"
+                value={draft.xp.toLocaleString("pt-BR")}
+              />
+              <Metric
+                label="Medalhas"
+                value={draft.achievements.length.toString()}
+              />
+              <Metric
+                label="Platina"
+                value={platinumEarned ? "Conquistada" : "Não conquistada"}
+                valueClass={platinumEarned ? "text-cyan-200" : "text-slate-400"}
+              />
+            </div>
+            <p className="mt-3 text-xs leading-5 text-slate-400">
+              O Conselho reconhece sua trajetória. Os valores e o aprendizado
+              abaixo vêm dos registros da jornada e dos quizzes concluídos.
+            </p>
+          </section>
 
           <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Metric label="Capital inicial" value={formatCurrencyFromCents(report.initialCapitalCents)} />

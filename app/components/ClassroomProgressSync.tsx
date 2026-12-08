@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useChallengeDraft } from "../lib/challenge-draft";
-import { SIMULATION_PERIODS } from "../lib/simulationEngine";
+import { getStudentJourneyStatus } from "../lib/missionCampaign";
 import type { ParticipantStatus } from "../lib/classroomTypes";
 import { buildStudentProgressSummary } from "../lib/studentProgressSummary";
 
@@ -23,14 +23,32 @@ export default function ClassroomProgressSync() {
         finalQuizScore: draft.finalQuizScore,
         analyzedInvestmentIds: draft.analyzedInvestmentIds,
         simulationState: simulation,
+        capitalAllocationPeakCents: draft.capitalAllocationPeakCents,
+        villageQuestCompleted: draft.villageQuestCompleted,
+        fixedIncomeQuestCompleted: draft.fixedIncomeQuestCompleted,
+        stockCityQuestCompleted: draft.stockCityQuestCompleted,
+        realEstateQuestCompleted: draft.realEstateQuestCompleted,
+        cryptoValleyQuestCompleted: draft.cryptoValleyQuestCompleted,
+        crisisTerritoryQuestCompleted: draft.crisisTerritoryQuestCompleted,
+        investorTowerChallengeAnswers: draft.investorTowerChallengeAnswers,
+        missionXpAwarded: draft.missionXpAwarded,
       }),
     [draft, simulation],
   );
-  const status: ParticipantStatus = !simulation
-    ? "not_started"
-    : simulation.currentPeriodIndex >= SIMULATION_PERIODS.length - 1
-      ? "completed"
-      : "in_progress";
+  const hasStarted =
+    !!simulation ||
+    draft.initialQuizScore !== null ||
+    draft.villageChallengeAnswers.length > 0 ||
+    draft.fixedIncomeChallengeAnswers.length > 0 ||
+    draft.stockCityChallengeAnswers.length > 0 ||
+    draft.realEstateChallengeAnswers.length > 0 ||
+    draft.cryptoValleyChallengeAnswers.length > 0 ||
+    draft.crisisTerritoryChallengeAnswers.length > 0 ||
+    draft.investorTowerChallengeAnswers.length > 0;
+  const status: ParticipantStatus = getStudentJourneyStatus({
+    completedMissionCount: summary.completedMissionIds.length,
+    hasStarted,
+  });
 
   useEffect(() => {
     if (

@@ -81,6 +81,7 @@ function drawInvestorCard(
     avatar: string;
     codename: string;
     level: string;
+    title: string;
     initialCapital: string;
     finalPatrimony: string;
     returnPercent: string;
@@ -146,7 +147,7 @@ function drawInvestorCard(
   context.fillText(values.level, 260, 253);
   context.fillStyle = "#a9b5c8";
   context.font = "20px Arial, sans-serif";
-  context.fillText("NÍVEL DO INVESTIDOR", 260, 291);
+  context.fillText(values.title || "NÍVEL DO INVESTIDOR", 260, 291);
 
   const metricCards = [
     { label: "PATRIMÔNIO INICIAL", value: values.initialCapital },
@@ -286,6 +287,9 @@ export default function InvestorCard({ draft, report }: { draft: ChallengeDraft;
     avatar: avatar.emoji,
     codename: name,
     level: PLAYER_LEVELS[level].name,
+    title: draft.achievements.includes("investlab-legend")
+      ? "TÍTULO · Lenda do InvestLab"
+      : "",
     initialCapital: formatCurrencyFromCents(report.initialCapitalCents),
     finalPatrimony: formatCurrencyFromCents(report.finalPatrimonyCents),
     returnPercent: `${report.returnPercent >= 0 ? "+" : ""}${formatPercentage(report.returnPercent)}`,
@@ -351,6 +355,11 @@ export default function InvestorCard({ draft, report }: { draft: ChallengeDraft;
               <p className="mt-1 text-sm font-medium text-[#e2c47f]">
                 {PLAYER_LEVELS[level].name}
               </p>
+              {displayValues.title && (
+                <p className="mt-1 text-xs font-semibold text-amber-200">
+                  👑 {displayValues.title.replace("TÍTULO · ", "")}
+                </p>
+              )}
             </div>
           </div>
           <div className="rounded-xl border border-[#d6b361]/25 bg-black/15 px-4 py-3">

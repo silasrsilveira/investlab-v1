@@ -21,6 +21,13 @@ export default function FinancialQuiz({
   const isFinal = stage === "final";
   const answers = isFinal ? draft.finalQuizAnswers : draft.initialQuizAnswers;
   const score = isFinal ? draft.finalQuizScore : draft.initialQuizScore;
+  const isRpgJourneyActive =
+    draft.rpgPortfolioInitialized ||
+    draft.villageQuestCompleted ||
+    draft.villageChallengeAnswers.length > 0 ||
+    draft.fixedIncomeQuestCompleted ||
+    draft.fixedIncomeChallengeAnswers.length > 0;
+  const initialQuizNextRoute = isRpgJourneyActive ? "/missao" : "/mercado";
   const [reviewOpen, setReviewOpen] = useState(false);
   const questionSeed = draft.simulationState?.seed ?? "investlab-quiz-v1";
   const allAnswered = FINANCIAL_QUIZ_QUESTIONS.every(
@@ -39,14 +46,32 @@ export default function FinancialQuiz({
       draft.simulationState.currentPeriodIndex < 6
     ) {
       router.replace("/simulacao");
-    } else if (!isFinal && draft.initialQuizScore !== null && !reviewOpen) {
-      router.replace("/mercado");
-    } else if (isFinal && draft.finalQuizScore !== null && !reviewOpen) {
+    } else if (
+      isFinal &&
+      isRpgJourneyActive &&
+      draft.investorTowerChallengeAnswers.length < 5
+    ) {
+      router.replace("/torre-investidor");
+    } else if (
+      !isFinal &&
+      draft.initialQuizScore !== null &&
+      !reviewOpen
+    ) {
+      router.replace(initialQuizNextRoute);
+    } else if (isFinal && draft.finalQuizScore !== null) {
       router.replace("/resultado");
     }
   }, [
     draft.initialQuizScore,
     draft.finalQuizScore,
+    draft.investorTowerChallengeAnswers,
+    draft.rpgPortfolioInitialized,
+    draft.villageQuestCompleted,
+    draft.villageChallengeAnswers,
+    draft.fixedIncomeQuestCompleted,
+    draft.fixedIncomeChallengeAnswers,
+    isRpgJourneyActive,
+    initialQuizNextRoute,
     draft.simulationState,
     isFinal,
     isHydrated,
@@ -254,11 +279,17 @@ export default function FinancialQuiz({
                 <button
                   type="button"
                   onClick={() =>
-                    router.push(isFinal ? "/resultado" : "/mercado")
+                    router.push(
+                      isFinal ? "/resultado" : initialQuizNextRoute,
+                    )
                   }
                   className="mt-4 min-h-11 w-full rounded-xl bg-emerald-400 px-5 text-sm font-semibold text-[#07111f] transition hover:bg-emerald-300 sm:w-auto"
                 >
-                  {isFinal ? "Ver relatório final" : "Continuar para o mercado"}
+                  {isFinal
+                    ? "Concluir e ver a cerimônia"
+                    : isRpgJourneyActive
+                      ? "Voltar ao mapa da jornada"
+                      : "Continuar para o mercado"}
                 </button>
               </div>
             )}

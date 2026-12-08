@@ -4,6 +4,30 @@ import { SIMULATION_PERIODS } from "./simulationEngine";
 
 export const ACHIEVEMENTS = [
   {
+    id: "rpg-platinum",
+    title: "Platina",
+    description: "Conclua todos os desafios do RPG acertando cada um na primeira tentativa.",
+    icon: "💎",
+  },
+  {
+    id: "resilient-commander",
+    title: "Comandante Resiliente",
+    description: "Conclua decisões fundamentadas no Território das Crises.",
+    icon: "🛡️",
+  },
+  {
+    id: "investlab-legend",
+    title: "Lenda do InvestLab",
+    description: "Conclua os desafios da Torre e o quiz final.",
+    icon: "👑",
+  },
+  {
+    id: "crypto-scout",
+    title: "Explorador Cripto",
+    description: "Conclua o treinamento de volatilidade e segurança do Vale Cripto.",
+    icon: "💠",
+  },
+  {
     id: "first-portfolio",
     title: "Primeira Carteira",
     description: "Conclua sua primeira carteira e inicie a simulação.",
@@ -45,10 +69,38 @@ export type AchievementId = (typeof ACHIEVEMENTS)[number]["id"];
 
 export function getEligibleAchievements(
   simulation: SimulationState | null,
+  progress: {
+    cryptoValleyQuestCompleted?: boolean;
+    crisisTerritoryQuestCompleted?: boolean;
+    investorTowerChallengeAnswers?: readonly string[];
+    finalQuizScore?: number | null;
+    perfectRpgRun?: boolean;
+    capitalAllocationGoalReached?: boolean;
+  } = {},
 ): AchievementId[] {
-  if (!simulation || simulation.history.length === 0) return [];
+  const unlocked = new Set<AchievementId>(
+    [
+      ...(progress.perfectRpgRun ? ["rpg-platinum" as const] : []),
+      ...(progress.cryptoValleyQuestCompleted ? ["crypto-scout" as const] : []),
+      ...(progress.crisisTerritoryQuestCompleted
+        ? ["resilient-commander" as const]
+        : []),
+      ...(progress.investorTowerChallengeAnswers?.length === 5 &&
+      progress.finalQuizScore !== null &&
+      progress.finalQuizScore !== undefined &&
+      simulation?.currentPeriodIndex !== undefined &&
+      simulation.currentPeriodIndex >= 6
+        ? ["investlab-legend" as const]
+        : []),
+    ],
+  );
+  if (!simulation || simulation.history.length === 0) {
+    return ACHIEVEMENTS.flatMap((achievement) =>
+      unlocked.has(achievement.id) ? [achievement.id] : [],
+    );
+  }
 
-  const unlocked = new Set<AchievementId>(["first-portfolio"]);
+  unlocked.add("first-portfolio");
   const initialSnapshot = simulation.history[0];
   const investedClasses = new Set(
     Object.entries(simulation.initialAllocationsCents)

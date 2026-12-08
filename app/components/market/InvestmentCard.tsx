@@ -11,6 +11,7 @@ interface InvestmentCardProps {
   selectionLimitMessage: string | null;
   compareChecked: boolean;
   compareDisabled: boolean;
+  showSelectionControls?: boolean;
   onAnalyze: (investment: Investment) => void;
   onToggleSelection: (investment: Investment) => void;
   onToggleComparison: (investment: Investment) => void;
@@ -29,6 +30,7 @@ export default function InvestmentCard({
   selectionLimitMessage,
   compareChecked,
   compareDisabled,
+  showSelectionControls = true,
   onAnalyze,
   onToggleSelection,
   onToggleComparison,
@@ -57,7 +59,7 @@ export default function InvestmentCard({
           </div>
           <p className="mt-1 text-sm text-slate-300">{investment.name}</p>
         </div>
-        {selected && (
+        {selected && showSelectionControls && (
           <span className="rounded-full border border-emerald-300/20 bg-emerald-300/[0.08] px-2 py-1 text-[10px] font-medium text-emerald-200">
             Selecionado
           </span>
@@ -114,40 +116,44 @@ export default function InvestmentCard({
       )}
 
       <div className="mt-auto flex gap-2 pt-4">
-        <button
-          type="button"
-          onClick={() => onAnalyze(investment)}
-          disabled={locked}
-          className="min-h-10 flex-1 rounded-lg border border-white/10 px-3 text-xs font-medium text-slate-300 transition hover:border-white/20 hover:bg-white/[0.04] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          Analisar
-        </button>
-        <button
-          type="button"
-          onClick={() => onToggleSelection(investment)}
-          disabled={locked || (!selected && selectionLimitMessage !== null)}
-          title={!selected ? selectionLimitMessage ?? undefined : undefined}
-          aria-label={
-            !selected && selectionLimitMessage
-              ? `${investment.code}: ${selectionLimitMessage}`
-              : undefined
-          }
-          className={`min-h-10 flex-1 rounded-lg px-3 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 disabled:cursor-not-allowed disabled:opacity-40 ${
-            selected
-              ? "border border-emerald-300/20 bg-emerald-300/[0.07] text-emerald-200 hover:bg-emerald-300/[0.12]"
-              : selectionLimitMessage
-                ? "border border-white/10 bg-slate-700 text-slate-400 opacity-75"
-                : "bg-emerald-400 text-[#07111f] hover:bg-emerald-300"
-          }`}
-        >
-          {selected
-            ? "Remover"
-            : selectionLimitMessage
-              ? "Limite atingido"
-              : "Adicionar"}
-        </button>
+        {showSelectionControls && (
+          <>
+            <button
+              type="button"
+              onClick={() => onAnalyze(investment)}
+              disabled={locked}
+              className="min-h-10 flex-1 rounded-lg border border-white/10 px-3 text-xs font-medium text-slate-300 transition hover:border-white/20 hover:bg-white/[0.04] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Analisar
+            </button>
+            <button
+              type="button"
+              onClick={() => onToggleSelection(investment)}
+              disabled={locked || (!selected && selectionLimitMessage !== null)}
+              title={!selected ? selectionLimitMessage ?? undefined : undefined}
+              aria-label={
+                !selected && selectionLimitMessage
+                  ? `${investment.code}: ${selectionLimitMessage}`
+                  : undefined
+              }
+              className={`min-h-10 flex-1 rounded-lg px-3 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 disabled:cursor-not-allowed disabled:opacity-40 ${
+                selected && showSelectionControls
+                  ? "border border-emerald-300/20 bg-emerald-300/[0.07] text-emerald-200 hover:bg-emerald-300/[0.12]"
+                  : selectionLimitMessage
+                    ? "border border-white/10 bg-slate-700 text-slate-400 opacity-75"
+                    : "bg-emerald-400 text-[#07111f] hover:bg-emerald-300"
+              }`}
+            >
+              {selected
+                ? "Remover"
+                : selectionLimitMessage
+                  ? "Limite atingido"
+                  : "Adicionar"}
+            </button>
+          </>
+        )}
       </div>
-      {!selected && selectionLimitMessage && (
+      {showSelectionControls && !selected && selectionLimitMessage && (
         <p
           className="mt-2 text-[10px] leading-4 text-slate-500"
           title={selectionLimitMessage}

@@ -1,8 +1,10 @@
 import { ACHIEVEMENTS, type AchievementId } from "./achievementSystem";
 import {
-  getCompletedMissions,
+  getCompletedJourneyMissions,
   type MissionId,
 } from "./missionCampaign";
+import { getCapitalAllocationProgress } from "./rpgProgress";
+import type { SimulationState } from "./simulationEngine";
 import { INVESTMENTS } from "../data/investments";
 
 export interface StudentProgressDecision {
@@ -36,30 +38,26 @@ interface StudentProgressInput {
   initialQuizScore: number | null;
   finalQuizScore: number | null;
   analyzedInvestmentIds: string[];
-  simulationState: {
-    initialCapitalCents: number;
-    currentPeriodIndex: number;
-    history: {
-      periodIndex: number;
-      periodLabel: string;
-      portfolioValueCents: number;
-      assets: { investmentId: string; valueCents: number }[];
-    }[];
-    investorDecisions: {
-      eventId?: string;
-      periodLabel: string;
-      type: string;
-      eventTitle?: string;
-      justification: string;
-      trades: { code: string }[];
-    }[];
-  } | null;
+  simulationState: SimulationState | null;
+  capitalAllocationPeakCents?: number;
+  villageQuestCompleted?: boolean;
+  fixedIncomeQuestCompleted?: boolean;
+  stockCityQuestCompleted?: boolean;
+  realEstateQuestCompleted?: boolean;
+  cryptoValleyQuestCompleted?: boolean;
+  crisisTerritoryQuestCompleted?: boolean;
+  investorTowerChallengeAnswers?: readonly string[];
+  missionXpAwarded?: readonly MissionId[];
 }
 
 export function buildStudentProgressSummary(
   input: StudentProgressInput,
 ): StudentProgressSummary {
   const simulation = input.simulationState;
+  const capitalProgress = getCapitalAllocationProgress(
+    simulation,
+    input.capitalAllocationPeakCents,
+  );
   const latest = simulation?.history.at(-1);
   const initialCapitalCents = simulation?.initialCapitalCents ?? 0;
   const portfolioValueCents = latest?.portfolioValueCents ?? 0;
@@ -91,7 +89,7 @@ export function buildStudentProgressSummary(
     }
   }
 
-  const completedMissionIds = getCompletedMissions({
+  const completedMissionIds = getCompletedJourneyMissions({
     name: input.name,
     avatarId: input.avatarId,
     initialQuizScore: input.initialQuizScore,
@@ -104,6 +102,16 @@ export function buildStudentProgressSummary(
         }
       : null,
     finalQuizScore: input.finalQuizScore,
+    capitalAllocationGoalReached: capitalProgress.goalReached,
+    villageQuestCompleted: input.villageQuestCompleted,
+    fixedIncomeQuestCompleted: input.fixedIncomeQuestCompleted,
+    stockCityQuestCompleted: input.stockCityQuestCompleted,
+    realEstateQuestCompleted: input.realEstateQuestCompleted,
+    cryptoValleyQuestCompleted: input.cryptoValleyQuestCompleted,
+    crisisTerritoryQuestCompleted: input.crisisTerritoryQuestCompleted,
+    investorTowerChallengesCompleted:
+      input.investorTowerChallengeAnswers?.length === 5,
+    missionXpAwarded: input.missionXpAwarded,
   });
 
   return {
