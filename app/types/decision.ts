@@ -1,3 +1,5 @@
+import type { MarketEvent } from "./event";
+
 export type DecisionType = "BUY" | "SELL" | "HOLD" | "REBALANCE" | "REINVEST";
 
 export interface TradeRecord {
@@ -18,6 +20,7 @@ export interface InvestorDecision {
   periodLabel: string;
   eventId?: string;
   eventTitle?: string;
+  event?: MarketEvent;
   type: DecisionType;
   justification: string;
   portfolioValueCents: number;

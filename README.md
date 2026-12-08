@@ -114,6 +114,7 @@ O InvestLab também considera aspectos educacionais como:
 - Tailwind CSS
 - Git
 - GitHub
+- Supabase Auth e Postgres com RLS para turmas
 
 ## Executando localmente
 
@@ -139,6 +140,39 @@ Para validar a aplicação:
 npm run lint
 npm run build
 ```
+
+## Painel do Professor
+
+1. Crie um projeto Supabase e copie sua Project URL e publishable/anon key para
+   `.env.local`, usando `.env.example` como modelo. Não use a `service_role` key
+   no navegador ou neste projeto.
+2. Aplique `supabase/migrations/20261208000000_teacher_classrooms.sql` no banco
+   do projeto Supabase.
+3. Crie/convide as contas de professor e aluno pelo Supabase Auth. O gatilho da
+   migração cria todo perfil novo com o papel `student`; não existe cadastro
+   público que possa conceder papel de professor.
+4. Promova somente as contas autorizadas usando o SQL Editor do Supabase:
+
+   ```sql
+   update public.profiles
+   set role = 'teacher'
+   where id = (
+     select id
+     from auth.users
+     where email = 'professor@exemplo.com'
+   );
+   ```
+
+5. Inicie o InvestLab. Professores entram em `/professor`; alunos entram em
+   `/turma` e usam o código recebido. Ao iniciar a jornada pela área da turma,
+   o capital e a semente configurados são aplicados. O prazo é armazenado como
+   configuração, sem alterar o horizonte atual de 10 anos. O status é
+   sincronizado sem enviar o rascunho local, XP, conquistas ou carteira.
+
+As telas e Server Actions verificam a sessão e o perfil, e as políticas RLS
+restringem a leitura de turmas e participantes ao professor responsável ou ao
+próprio aluno. O prazo e a semente da turma ficam armazenados para esta etapa;
+a simulação atual mantém seu horizonte e cálculos existentes.
 
 ## Aviso
 

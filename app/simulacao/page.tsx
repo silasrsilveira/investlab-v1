@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import BrandLogo from "../components/BrandLogo";
+import EconomicNewsArticle from "../components/EconomicNewsArticle";
 import Footer from "../components/Footer";
 import ThemeToggle from "../components/ThemeToggle";
 import { INVESTMENTS } from "../data/investments";
@@ -51,14 +52,43 @@ export default function SimulationPage() {
   function advanceTime() {
     if (!simulation || !draft.simulationState) return;
     if (simulation.pendingEvent) return;
-    const result = advanceSimulation(simulation, investments);
-    const event = createPeriodEvent(simulation.seed, result.state.currentPeriodIndex);
-    const nextState = {
-      ...result.state,
-      pendingEvent: event,
-      lastEvent: event,
-    };
-    setDraft((current) => ({ ...current, simulationState: nextState }));
+    if (simulation.confirmedEvent) {
+      const result = advanceSimulation(simulation, investments);
+      setDraft((current) => ({
+        ...current,
+        simulationState: {
+          ...result.state,
+          pendingEvent: null,
+          confirmedEvent: null,
+        },
+      }));
+      return;
+    }
+
+    const event = createPeriodEvent(
+      simulation.seed,
+      simulation.currentPeriodIndex + 1,
+    );
+    if (!event) return;
+    setDraft((current) => {
+      const currentSimulation = current.simulationState;
+      if (
+        !currentSimulation ||
+        currentSimulation.seed !== simulation.seed ||
+        currentSimulation.currentPeriodIndex !== simulation.currentPeriodIndex ||
+        currentSimulation.pendingEvent ||
+        currentSimulation.confirmedEvent
+      ) {
+        return current;
+      }
+      return {
+        ...current,
+        simulationState: {
+          ...currentSimulation,
+          pendingEvent: event,
+        },
+      };
+    });
   }
 
   if (!simulation || !snapshot) {
@@ -136,7 +166,11 @@ export default function SimulationPage() {
                 type="button"
                 onClick={() => {
                   if (isComplete) {
-                    router.push("/resultado");
+                    router.push(
+                      draft.finalQuizScore === null
+                        ? "/quiz/final"
+                        : "/resultado",
+                    );
                   } else {
                     advanceTime();
                   }
@@ -145,15 +179,78 @@ export default function SimulationPage() {
                 className="min-h-11 rounded-xl bg-emerald-400 px-5 text-sm font-semibold text-[#07111f] transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400"
               >
                 {snapshot.periodIndex === 0
-                  ? "Começar jornada"
+                  ? simulation.confirmedEvent
+                    ? "Avançar e ver resultado"
+                    : "Começar jornada"
                   : isComplete
                     ? "Ver resultado da minha jornada"
-                    : "Avançar no tempo"}
+                    : simulation.confirmedEvent
+                      ? "Avançar e ver resultado"
+                      : "Avançar no tempo"}
               </button>
             </div>
           </div>
 
           <Timeline currentPeriodIndex={snapshot.periodIndex} />
+
+          {snapshot.periodIndex > 0 &&
+            !simulation.pendingEvent &&
+            !simulation.confirmedEvent && (
+            <section className="mt-6" aria-label="Notícia e aprendizado da rodada">
+              {simulation.lastEvent ? (
+                <div className="space-y-3">
+                  <EconomicNewsArticle
+                    event={simulation.lastEvent}
+                    showEducationalNote
+                  />
+                  <div className="rounded-xl border border-white/[0.08] bg-[#0c1929]/60 p-4">
+                    <p className="text-[10px] font-semibold tracking-wide text-emerald-200">
+                      FEEDBACK DA RODADA
+                    </p>
+                    <p className="mt-1 text-xs leading-5 text-slate-300">
+                      Após a decisão e o avanço do período, a carteira variou{" "}
+                      <span
+                        className={
+                          snapshot.variationPercent >= 0
+                            ? "font-semibold text-emerald-300"
+                            : "font-semibold text-rose-300"
+                        }
+                      >
+                        {snapshot.variationPercent >= 0 ? "+" : ""}
+                        {formatPercentage(snapshot.variationPercent)}
+                      </span>
+                      . Uma notícia pode afetar ativos de maneiras diferentes;
+                      compare o contexto com a composição da carteira sem
+                      presumir que o mesmo movimento se repetirá.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-white/[0.08] bg-[#0c1929]/75 p-4 sm:p-5">
+                  <p className="text-[10px] font-semibold tracking-wide text-sky-200">
+                    LEITURA DA RODADA · SEM MANCHETE SURPRESA
+                  </p>
+                  <p className="mt-2 text-sm leading-6 text-slate-300">
+                    Mesmo sem um evento extraordinário, preços e rendimentos
+                    podem variar com as condições do mercado. Nesta rodada, a
+                    carteira variou{" "}
+                    <span
+                      className={
+                        snapshot.variationPercent >= 0
+                          ? "font-semibold text-emerald-300"
+                          : "font-semibold text-rose-300"
+                      }
+                    >
+                      {snapshot.variationPercent >= 0 ? "+" : ""}
+                      {formatPercentage(snapshot.variationPercent)}
+                    </span>
+                    . Observe o período e a composição antes de tirar conclusões
+                    sobre um único resultado.
+                  </p>
+                </div>
+              )}
+            </section>
+          )}
 
           <section className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             <div className="rounded-2xl border border-emerald-300/20 bg-gradient-to-br from-emerald-300/[0.12] to-[#0c1929] p-4 sm:col-span-2 xl:col-span-1">
@@ -320,6 +417,9 @@ export default function SimulationPage() {
           investments={investments}
           profile={isInvestmentProfile(draft.profile) ? draft.profile : null}
           onConfirm={(type, buys, sells, justification) => {
+            if (!simulation.pendingEvent || simulation.confirmedEvent) {
+              return "Esta decisão já foi registrada.";
+            }
             const maximumPercent =
               draft.profile && isInvestmentProfile(draft.profile)
                 ? INVESTMENT_PROFILE_RULES[draft.profile].maxAssetConcentrationPercent
@@ -337,7 +437,11 @@ export default function SimulationPage() {
             if (result.error) return result.error;
             setDraft((current) => ({
               ...current,
-              simulationState: result.state,
+              simulationState: {
+                ...result.state,
+                lastEvent: simulation.pendingEvent,
+                confirmedEvent: simulation.pendingEvent,
+              },
             }));
             return null;
           }}
@@ -664,27 +768,24 @@ function EventDecisionModal({
         aria-labelledby="event-title"
         className="max-h-[94vh] w-full max-w-3xl overflow-y-auto rounded-t-3xl border border-white/10 bg-[#0a1726] p-5 shadow-2xl sm:rounded-3xl sm:p-7"
       >
-        <p className="text-[10px] font-semibold tracking-[0.18em] text-emerald-300">
-          EVENTO DE MERCADO
+        <p className="mb-4 text-[10px] font-semibold tracking-[0.18em] text-emerald-300">
+          NOTÍCIAS DA ECONOMIA FICTÍCIA
         </p>
-        <p className="mt-1 text-xs text-slate-400">Período: {event.periodLabel}</p>
-        <h2 id="event-title" className="mt-2 text-xl font-semibold text-white">
-          {event.title}
-        </h2>
-        <p className="mt-2 text-sm leading-6 text-slate-300">{event.description}</p>
+        <div id="event-title">
+          <EconomicNewsArticle event={event} />
+        </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {[
-            ["Patrimônio atual", formatCurrencyFromCents(snapshot.portfolioValueCents)],
-            ["Variação do período", `${snapshot.variationPercent >= 0 ? "+" : ""}${formatPercentage(snapshot.variationPercent)}`],
-            ["Caixa disponível", formatCurrencyFromCents(snapshot.cashCents)],
-            ["Rendimentos disponíveis", formatCurrencyFromCents(snapshot.availableIncomeCents ?? 0)],
-          ].map(([label, value]) => (
-            <div key={label} className="rounded-xl border border-white/[0.08] bg-[#081321]/70 p-3">
-              <p className="text-[10px] text-slate-500">{label}</p>
-              <p className="mt-1 text-xs font-semibold text-white">{value}</p>
-            </div>
-          ))}
+        <div className="mt-5 rounded-xl border border-emerald-300/15 bg-emerald-300/[0.04] p-3">
+          <p className="text-[10px] font-semibold text-emerald-200">
+            SALDO DISPONÍVEL PARA COMPRAS
+          </p>
+          <p className="mt-1 text-lg font-semibold text-white">
+            {formatCurrencyFromCents(totalPurchasingPower)}
+          </p>
+          <p className="mt-1 text-[10px] text-slate-500">
+            Inclui caixa e rendimentos disponíveis. O resultado desta rodada
+            aparece após confirmar a decisão e avançar.
+          </p>
         </div>
 
         <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -700,7 +801,7 @@ function EventDecisionModal({
               }`}
             >
               {option === "HOLD"
-                ? "Manter posições"
+                ? "Manter"
                 : option === "BUY"
                   ? "Comprar"
                   : option === "SELL"
@@ -746,12 +847,13 @@ function EventDecisionModal({
             value={justification}
             onChange={(event) => setJustification(event.target.value)}
             minLength={20}
+            maxLength={280}
             rows={3}
-            placeholder="Escreva pelo menos 20 caracteres..."
+            placeholder="Resuma sua estratégia em 20 a 280 caracteres..."
             className="mt-2 w-full resize-none rounded-xl border border-white/10 bg-[#081321] px-3 py-3 text-sm text-white outline-none"
           />
           <span className="mt-1 block text-[10px] text-slate-500">
-            {justification.trim().length}/20 caracteres mínimos
+            {justification.trim().length}/280 caracteres · mínimo de 20
           </span>
         </label>
 

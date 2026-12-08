@@ -96,6 +96,7 @@ export interface SimulationState {
   decisions: ReinvestmentDecision[];
   investorDecisions: InvestorDecision[];
   pendingEvent: MarketEvent | null;
+  confirmedEvent: MarketEvent | null;
   transactionLockedPeriodIndex: number | null;
   lastEvent: MarketEvent | null;
 }
@@ -491,6 +492,7 @@ export function createInitialSimulationState(
     decisions: [],
     investorDecisions: [],
     pendingEvent: null,
+    confirmedEvent: null,
     transactionLockedPeriodIndex: null,
     lastEvent: null,
   };

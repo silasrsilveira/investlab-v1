@@ -1,5 +1,7 @@
 import BrandLogo from "./components/BrandLogo";
+import AchievementsPanel from "./components/AchievementsPanel";
 import Footer from "./components/Footer";
+import PlayerProfile from "./components/PlayerProfile";
 import ThemeToggle from "./components/ThemeToggle";
 
 const investmentGroups = [
@@ -101,6 +103,14 @@ export default function Home() {
                 No seu ritmo, sem complicação
               </span>
             </div>
+            <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-500">
+              <a href="/acesso" className="transition hover:text-sky-200">
+                Acesso de professor ou aluno
+              </a>
+              <a href="/turma" className="transition hover:text-sky-200">
+                Entrar na turma
+              </a>
+            </div>
 
             <div className="mt-8 flex items-center gap-2 text-xs text-slate-500 sm:text-sm">
               <svg viewBox="0 0 20 20" fill="none" className="size-4 shrink-0 text-emerald-400" aria-hidden="true">
@@ -190,6 +200,9 @@ export default function Home() {
             <div aria-hidden="true" className="absolute -right-9 -bottom-10 -z-10 size-28 rounded-full border border-sky-300/[0.06]" />
           </div>
         </section>
+
+        <PlayerProfile />
+        <AchievementsPanel />
 
         <section id="ativos" className="relative border-t border-white/[0.08] py-8 sm:py-10">
           <div className="mb-5 flex flex-col gap-1 sm:mb-6">

@@ -12,7 +12,13 @@ function statusFromState(state: string): "Ativo" | "Recuperação" | "Default" |
 }
 
 export function createJourneyReport(input: ReportInput): JourneyReport {
-  const { state, participantName, profile, investments } = input;
+  const {
+    state,
+    participantName,
+    profile,
+    investments,
+    quizResults = { initialScore: null, finalScore: null },
+  } = input;
   const history = state.history;
   const initial = history[0];
   const final = history[history.length - 1];
@@ -172,17 +178,23 @@ export function createJourneyReport(input: ReportInput): JourneyReport {
   const events: JourneyReport["events"] = [];
   for (const snapshot of history.slice(1)) {
     const decision = (state.investorDecisions ?? []).find(
-      (item) => item.periodIndex === snapshot.periodIndex,
+      (item) =>
+        item.event?.periodIndex === snapshot.periodIndex ||
+        (!item.event && item.periodIndex === snapshot.periodIndex),
     );
     if (!decision?.eventId) continue;
     const previous = history[snapshot.periodIndex - 1] ?? history[0];
     const event: MarketEvent = {
-      id: decision.eventId,
-      periodIndex: snapshot.periodIndex,
-      periodLabel: snapshot.periodLabel,
-      category: "mercado",
-      title: decision.eventTitle ?? "Evento da jornada",
-      description: "Evento registrado durante este período.",
+      ...(decision.event ?? {
+        id: decision.eventId,
+        periodIndex: snapshot.periodIndex,
+        periodLabel: snapshot.periodLabel,
+        category: "mercado",
+        newsCategory: "Mercado",
+        economicTone: "neutral",
+        title: decision.eventTitle ?? "Evento da jornada",
+        description: "Evento registrado durante este período.",
+      }),
     };
     const impactPercent =
       previous.portfolioValueCents > 0
@@ -320,6 +332,13 @@ export function createJourneyReport(input: ReportInput): JourneyReport {
 
   return {
     participantName,
+    quiz: {
+      ...quizResults,
+      learningGainPoints:
+        quizResults.initialScore !== null && quizResults.finalScore !== null
+          ? quizResults.finalScore - quizResults.initialScore
+          : null,
+    },
     initialCapitalCents: state.initialCapitalCents,
     finalPatrimonyCents,
     resultCents,

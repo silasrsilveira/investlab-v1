@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Geist } from "next/font/google";
 import Script from "next/script";
+import ClassroomProgressSync from "./components/ClassroomProgressSync";
 import { ChallengeDraftProvider } from "./lib/challenge-draft";
 import { ThemeProvider } from "./lib/theme-provider";
 import "./globals.css";
@@ -36,7 +38,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full flex flex-col">
         <ThemeProvider>
-          <ChallengeDraftProvider>{children}</ChallengeDraftProvider>
+          <ChallengeDraftProvider>
+            <Suspense fallback={null}>
+              <ClassroomProgressSync />
+            </Suspense>
+            {children}
+          </ChallengeDraftProvider>
         </ThemeProvider>
       </body>
     </html>

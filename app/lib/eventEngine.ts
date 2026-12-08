@@ -14,8 +14,13 @@ function hash(seed: string): number {
 export function createPeriodEvent(seed: string, periodIndex: number): MarketEvent | null {
   if (periodIndex <= 0) return null;
   const random = hash(`${seed}|event|${periodIndex}`);
-  if ((random % 5) === 0 && periodIndex !== 6) return null;
-  const eventTemplate = ECONOMIC_EVENTS[random % ECONOMIC_EVENTS.length];
+  const isQuietPeriod = random % 5 === 0 && periodIndex !== 6;
+  const eventTemplate = isQuietPeriod
+    ? ECONOMIC_EVENTS.find((event) => event.id === "dados-mistos")
+    : ECONOMIC_EVENTS[random % ECONOMIC_EVENTS.length];
+  if (!eventTemplate) {
+    throw new Error("O catálogo não contém uma notícia econômica válida.");
+  }
   return {
     ...eventTemplate,
     periodIndex,

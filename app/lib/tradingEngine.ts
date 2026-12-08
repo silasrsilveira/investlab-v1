@@ -170,6 +170,23 @@ export function executeTradingDecision(
     }
   }
 
+  if (type === "BUY" && !trades.some((trade) => trade.type === "BUY")) {
+    return { state, error: "Informe uma quantidade ou valor maior que zero para comprar." };
+  }
+  if (type === "SELL" && !trades.some((trade) => trade.type === "SELL")) {
+    return { state, error: "Informe uma quantidade ou valor maior que zero para vender." };
+  }
+  if (
+    type === "REBALANCE" &&
+    (!trades.some((trade) => trade.type === "BUY") ||
+      !trades.some((trade) => trade.type === "SELL"))
+  ) {
+    return {
+      state,
+      error: "Para rebalancear, informe uma venda e uma compra válidas.",
+    };
+  }
+
   const investedValueCents = assets.reduce(
     (total, asset) => total + asset.valueCents,
     0,
@@ -220,6 +237,7 @@ export function executeTradingDecision(
     periodLabel: latest.periodLabel,
     eventId: event?.id,
     eventTitle: event?.title,
+    event: event ?? undefined,
     type,
     justification: justification.trim(),
     portfolioValueCents,

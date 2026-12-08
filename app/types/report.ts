@@ -72,6 +72,11 @@ export interface EducationalReference {
 
 export interface JourneyReport {
   participantName: string;
+  quiz: {
+    initialScore: number | null;
+    finalScore: number | null;
+    learningGainPoints: number | null;
+  };
   initialCapitalCents: number;
   finalPatrimonyCents: number;
   resultCents: number;
@@ -112,4 +117,8 @@ export interface ReportInput {
   participantName: string;
   profile?: string;
   investments: Investment[];
+  quizResults?: {
+    initialScore: number | null;
+    finalScore: number | null;
+  };
 }

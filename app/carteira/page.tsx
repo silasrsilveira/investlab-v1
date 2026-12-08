@@ -38,7 +38,7 @@ const profileLabels = {
 type AllocationError = "concentration" | "insufficient-capital";
 
 export default function CarteiraPage() {
-  const { draft, setDraft } = useChallengeDraft();
+  const { draft, isHydrated, setDraft } = useChallengeDraft();
   const router = useRouter();
   const [allocationErrors, setAllocationErrors] = useState<
     Record<string, AllocationError>
@@ -88,12 +88,14 @@ export default function CarteiraPage() {
         asset.amountCents,
       ]),
     );
-    const seed = createSimulationSeed(
-      draft.name,
-      initialCapitalCents,
-      investments,
-      allocationsCents,
-    );
+    const seed =
+      draft.classroomSettings?.seed ??
+      createSimulationSeed(
+        draft.name,
+        initialCapitalCents,
+        investments,
+        allocationsCents,
+      );
     const simulationState = createInitialSimulationState(
       seed,
       investments,
@@ -137,6 +139,36 @@ export default function CarteiraPage() {
   const canAllocate = Boolean(
     profile && investments.length > 0 && initialCapitalCents > 0,
   );
+
+  if (isHydrated && draft.initialQuizScore === null) {
+    return (
+      <main className="min-h-screen bg-[#07111f] px-4 py-8 text-slate-100 sm:px-6">
+        <div className="mx-auto max-w-xl">
+          <header className="mb-8 flex justify-center">
+            <BrandLogo />
+          </header>
+          <section className="rounded-3xl border border-white/10 bg-[#0c1929] p-6 text-center sm:p-9">
+            <p className="text-[10px] font-semibold tracking-[0.18em] text-sky-300">
+              ETAPA EDUCACIONAL
+            </p>
+            <h1 className="mt-2 text-2xl font-semibold text-white">
+              Faça o quiz inicial antes de montar sua carteira
+            </h1>
+            <p className="mt-3 text-sm leading-6 text-slate-400">
+              São 10 perguntas rápidas. A pontuação serve como referência do seu
+              conhecimento atual; respostas erradas não bloqueiam a jornada.
+            </p>
+            <Link
+              href="/quiz/inicial"
+              className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-emerald-400 px-5 text-sm font-semibold text-[#07111f] transition hover:bg-emerald-300"
+            >
+              Começar quiz
+            </Link>
+          </section>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#07111f] text-slate-100">

@@ -1,6 +1,7 @@
 "use client";
 
 import type { Investment } from "../../types/investment";
+import { GlossaryLabel } from "../GlossaryHelp";
 import { getInvestmentComparisonLabel } from "../../data/investments";
 
 interface InvestmentCardProps {
@@ -80,7 +81,9 @@ export default function InvestmentCard({
       <div className="mt-4 grid grid-cols-3 gap-2 border-y border-white/[0.06] py-3">
         {investment.summary.slice(0, 3).map((metric) => (
           <div key={metric.label} className="min-w-0">
-            <div className="truncate text-[10px] text-slate-500">{metric.label}</div>
+            <div className="truncate text-[10px] text-slate-500">
+              <GlossaryLabel label={metric.label} value={metric.value} />
+            </div>
             <div className="mt-1 truncate text-xs font-medium text-slate-200">
               {metric.value}
             </div>

@@ -4,6 +4,9 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BrandLogo from "../components/BrandLogo";
+import GlossaryHelp, {
+  FINANCIAL_GLOSSARY,
+} from "../components/GlossaryHelp";
 import ThemeToggle from "../components/ThemeToggle";
 import InvestmentCard from "../components/market/InvestmentCard";
 import InvestmentComparison from "../components/market/InvestmentComparison";
@@ -128,6 +131,12 @@ export default function MercadoPage() {
     setActiveInstrumentType(instrumentType);
     setSearch("");
     setComparisonIds([]);
+  }
+
+  function buildPortfolio() {
+    router.push(
+      draft.initialQuizScore === null ? "/quiz/inicial" : "/carteira",
+    );
   }
 
   function returnToMacroCategories() {
@@ -684,7 +693,7 @@ export default function MercadoPage() {
           <MissionValidationPanel
             validation={missionValidation}
             onNavigate={openMacroCategory}
-            onBuildPortfolio={() => router.push("/carteira")}
+            onBuildPortfolio={buildPortfolio}
           />
 
           <div className="mt-7 flex flex-col-reverse gap-3 border-t border-white/[0.08] pt-5 sm:flex-row sm:items-center sm:justify-between">
@@ -722,7 +731,7 @@ export default function MercadoPage() {
               <button
                 type="button"
                 disabled={!missionComplete}
-                onClick={() => router.push("/carteira")}
+                onClick={buildPortfolio}
                 className="min-h-11 rounded-xl bg-emerald-400 px-5 text-sm font-semibold text-[#07111f] transition hover:bg-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400 disabled:hover:bg-slate-700"
               >
                 Montar minha carteira
@@ -736,6 +745,39 @@ export default function MercadoPage() {
               </span>
             </div>
           </div>
+        </section>
+        <section
+          aria-labelledby="financial-glossary-title"
+          className="mb-8 rounded-2xl border border-white/[0.08] bg-[#0c1929]/65 p-4 sm:p-6"
+        >
+          <div>
+            <p className="text-[10px] font-semibold tracking-[0.16em] text-sky-300">
+              APRENDA OS INDICADORES
+            </p>
+            <h2
+              id="financial-glossary-title"
+              className="mt-1 text-base font-semibold text-white sm:text-lg"
+            >
+              Glossário financeiro
+            </h2>
+            <p className="mt-1 text-xs leading-5 text-slate-400">
+              Toque no ícone de ajuda para ver uma explicação simples e um
+              exemplo prático.
+            </p>
+          </div>
+          <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+            {FINANCIAL_GLOSSARY.map((entry) => (
+              <li
+                key={entry.id}
+                className="flex min-h-12 items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2"
+              >
+                <span className="text-xs font-medium text-slate-300">
+                  {entry.term}
+                </span>
+                <GlossaryHelp termId={entry.id} />
+              </li>
+            ))}
+          </ul>
         </section>
       </div>
 

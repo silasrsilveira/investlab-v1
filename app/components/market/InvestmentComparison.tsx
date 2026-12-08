@@ -1,6 +1,7 @@
 "use client";
 
 import type { Investment } from "../../types/investment";
+import { GlossaryLabel } from "../GlossaryHelp";
 
 interface InvestmentComparisonProps {
   investments: Investment[];
@@ -83,7 +84,12 @@ export default function InvestmentComparison({
               {labels.map((label) => (
                 <div key={label} className="contents">
                   <div className="border-b border-white/[0.06] p-3 text-xs text-slate-400">
-                    {label}
+                    <GlossaryLabel
+                      label={label}
+                      value={values
+                        .map((metrics) => metrics.get(label) ?? "")
+                        .join(" ")}
+                    />
                   </div>
                   {values.map((metrics, index) => (
                     <div

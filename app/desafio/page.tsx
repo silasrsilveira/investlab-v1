@@ -57,6 +57,10 @@ const horizons = [
 
 const controlClass =
   "w-full rounded-xl border border-white/10 bg-[#081321] px-4 py-3.5 text-sm text-slate-100 outline-none transition placeholder:text-slate-600 focus:border-emerald-300/50 focus:ring-2 focus:ring-emerald-300/10";
+const classroomCapitalFormatter = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+});
 
 export default function DesafioPage() {
   const router = useRouter();
@@ -188,65 +192,78 @@ export default function DesafioPage() {
                   </p>
                 </div>
               </div>
-              <fieldset>
-                <legend className="mb-3 text-sm font-medium text-slate-300">
-                  Capital disponível para investir{" "}
-                  <span className="text-emerald-300">*</span>
-                </legend>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {capitalOptions.map((option) => {
-                    const isSelected = draft.capitalChoice === option.value;
-                    return (
-                      <label
-                        key={option.value}
-                        className={`flex min-h-12 cursor-pointer items-center justify-center rounded-xl border px-3 text-sm font-medium transition ${
-                          isSelected
-                            ? "border-emerald-300/50 bg-emerald-300/[0.08] text-emerald-200"
-                            : "border-white/[0.08] bg-white/[0.02] text-slate-300 hover:border-white/20 hover:bg-white/[0.045]"
-                        }`}
-                      >
-                        <input
-                          className="sr-only"
-                          type="radio"
-                          name="capital"
-                          value={option.value}
-                          checked={isSelected}
-                          onChange={() => {
-                            setDraft((current) => ({
-                              ...current,
-                              capitalChoice: option.value,
-                            }));
-                          }}
-                        />
-                        {option.label}
-                      </label>
-                    );
-                  })}
-                  <label
-                    className={`flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 text-sm font-medium transition ${
-                      draft.capitalChoice === "outro"
-                        ? "border-emerald-300/50 bg-emerald-300/[0.08] text-emerald-200"
-                        : "border-white/[0.08] bg-white/[0.02] text-slate-300 hover:border-white/20 hover:bg-white/[0.045]"
-                    }`}
-                  >
-                    <input
-                      className="sr-only"
-                      type="radio"
-                      name="capital"
-                      value="outro"
-                      checked={draft.capitalChoice === "outro"}
-                      onChange={() => {
-                        setDraft((current) => ({
-                          ...current,
-                          capitalChoice: "outro",
-                        }));
-                      }}
-                    />
-                    Outro valor
-                  </label>
+              {draft.classroomSettings ? (
+                <div className="rounded-xl border border-sky-300/20 bg-sky-300/[0.05] p-4">
+                  <p className="text-xs font-medium text-sky-200">
+                    Capital configurado para esta turma
+                  </p>
+                  <p className="mt-1 text-lg font-semibold text-white">
+                    {classroomCapitalFormatter.format(
+                      draft.classroomSettings.initialCapitalCents / 100,
+                    )}
+                  </p>
                 </div>
-              </fieldset>
-              {draft.capitalChoice === "outro" && (
+              ) : (
+                <fieldset>
+                  <legend className="mb-3 text-sm font-medium text-slate-300">
+                    Capital disponível para investir{" "}
+                    <span className="text-emerald-300">*</span>
+                  </legend>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {capitalOptions.map((option) => {
+                      const isSelected = draft.capitalChoice === option.value;
+                      return (
+                        <label
+                          key={option.value}
+                          className={`flex min-h-12 cursor-pointer items-center justify-center rounded-xl border px-3 text-sm font-medium transition ${
+                            isSelected
+                              ? "border-emerald-300/50 bg-emerald-300/[0.08] text-emerald-200"
+                              : "border-white/[0.08] bg-white/[0.02] text-slate-300 hover:border-white/20 hover:bg-white/[0.045]"
+                          }`}
+                        >
+                          <input
+                            className="sr-only"
+                            type="radio"
+                            name="capital"
+                            value={option.value}
+                            checked={isSelected}
+                            onChange={() => {
+                              setDraft((current) => ({
+                                ...current,
+                                capitalChoice: option.value,
+                              }));
+                            }}
+                          />
+                          {option.label}
+                        </label>
+                      );
+                    })}
+                    <label
+                      className={`flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 text-sm font-medium transition ${
+                        draft.capitalChoice === "outro"
+                          ? "border-emerald-300/50 bg-emerald-300/[0.08] text-emerald-200"
+                          : "border-white/[0.08] bg-white/[0.02] text-slate-300 hover:border-white/20 hover:bg-white/[0.045]"
+                      }`}
+                    >
+                      <input
+                        className="sr-only"
+                        type="radio"
+                        name="capital"
+                        value="outro"
+                        checked={draft.capitalChoice === "outro"}
+                        onChange={() => {
+                          setDraft((current) => ({
+                            ...current,
+                            capitalChoice: "outro",
+                          }));
+                        }}
+                      />
+                      Outro valor
+                    </label>
+                  </div>
+                </fieldset>
+              )}
+              {!draft.classroomSettings && draft.capitalChoice === "outro" && (
                 <div className="mt-4 max-w-sm">
                   <label htmlFor="custom-capital" className="mb-2 block text-sm font-medium text-slate-300">
                     Informe o capital (R$) <span className="text-emerald-300">*</span>

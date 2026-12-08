@@ -243,6 +243,30 @@ test("SELL rejects quantities above the current position", () => {
   assert.match(result.error ?? "", /mais unidades/i);
 });
 
+test("BUY rejects orders above available cash without changing the state", () => {
+  const stock = INVESTMENTS.find(
+    (investment) => investment.subcategory === "Ações",
+  )!;
+  const state = createInitialSimulationState(
+    "insufficient-cash-test",
+    [stock],
+    { [stock.id]: 1_000_000 },
+    5_000_000,
+  );
+  const result = executeTradingDecision(
+    state,
+    [stock],
+    "BUY",
+    [{ investmentId: stock.id, quantity: 100_000 }],
+    [],
+    "A compra deve respeitar somente o saldo disponível.",
+    null,
+    25,
+  );
+  assert.match(result.error ?? "", /ultrapassa o caixa disponível/i);
+  assert.deepEqual(result.state, state);
+});
+
 test("same seed produces the same event sequence", () => {
   const first = [1, 2, 3, 4, 5, 6].map((period) =>
     createPeriodEvent("same-event-seed", period),
@@ -250,6 +274,7 @@ test("same seed produces the same event sequence", () => {
   const second = [1, 2, 3, 4, 5, 6].map((period) =>
     createPeriodEvent("same-event-seed", period),
   );
+  assert.ok(first.every((event) => event !== null));
   assert.deepEqual(first, second);
 });
 

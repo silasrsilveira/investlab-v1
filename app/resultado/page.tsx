@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import BrandLogo from "../components/BrandLogo";
+import EconomicNewsArticle from "../components/EconomicNewsArticle";
+import InvestorCard from "../components/InvestorCard";
 import ThemeToggle from "../components/ThemeToggle";
 import { INVESTMENTS } from "../data/investments";
 import { useChallengeDraft } from "../lib/challenge-draft";
@@ -29,8 +31,19 @@ export default function ResultPage() {
       participantName: draft.name,
       profile: draft.profile,
       investments,
+      quizResults: {
+        initialScore: draft.initialQuizScore,
+        finalScore: draft.finalQuizScore,
+      },
     });
-  }, [draft.name, draft.profile, draft.simulationState, investments]);
+  }, [
+    draft.finalQuizScore,
+    draft.initialQuizScore,
+    draft.name,
+    draft.profile,
+    draft.simulationState,
+    investments,
+  ]);
 
   if (!draft.simulationState || !report) {
     return (
@@ -86,6 +99,37 @@ export default function ResultPage() {
     );
   }
 
+  if (draft.initialQuizScore === null || draft.finalQuizScore === null) {
+    const quizHref =
+      draft.initialQuizScore === null ? "/quiz/inicial" : "/quiz/final";
+    return (
+      <main className="min-h-screen bg-[#07111f] px-4 py-8 text-slate-100 sm:px-6">
+        <div className="mx-auto max-w-xl">
+          <header className="mb-8 flex justify-center">
+            <BrandLogo />
+          </header>
+          <section className="rounded-3xl border border-white/10 bg-[#0c1929] p-6 text-center sm:p-9">
+            <h1 className="text-2xl font-semibold text-white">
+              {draft.initialQuizScore === null
+                ? "Complete o quiz inicial"
+                : "Faça o quiz final para ver sua evolução"}
+            </h1>
+            <p className="mt-3 text-sm leading-6 text-slate-400">
+              Compare seu conhecimento antes e depois da jornada no relatório
+              final.
+            </p>
+            <Link
+              href={quizHref}
+              className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-emerald-400 px-5 text-sm font-semibold text-[#07111f]"
+            >
+              Continuar quiz
+            </Link>
+          </section>
+        </div>
+      </main>
+    );
+  }
+
   const resultColor =
     report.resultCents >= 0 ? "text-emerald-300" : "text-rose-300";
   const history = draft.simulationState.history;
@@ -135,6 +179,39 @@ export default function ResultPage() {
               valueClass="text-rose-300"
             />
           </div>
+
+          <InvestorCard draft={draft} report={report} />
+
+          <Section title="Evolução do aprendizado" eyebrow="QUIZ EDUCACIONAL">
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <Metric
+                label="Pontuação inicial"
+                value={`${report.quiz.initialScore ?? 0}%`}
+              />
+              <Metric
+                label="Pontuação final"
+                value={`${report.quiz.finalScore ?? 0}%`}
+                accent
+              />
+              <Metric
+                label="Evolução"
+                value={
+                  report.quiz.learningGainPoints === null
+                    ? "Não disponível"
+                    : `${report.quiz.learningGainPoints > 0 ? "+" : ""}${report.quiz.learningGainPoints} pontos percentuais`
+                }
+                valueClass={
+                  (report.quiz.learningGainPoints ?? 0) >= 0
+                    ? "text-emerald-300"
+                    : "text-rose-300"
+                }
+              />
+            </div>
+            <p className="mt-3 text-xs leading-5 text-slate-400">
+              O quiz final repetiu as perguntas iniciais com as alternativas em
+              outra ordem. A pontuação é uma referência educativa.
+            </p>
+          </Section>
 
           <Section title="Evolução do patrimônio" eyebrow="HISTÓRICO">
             <div className="mt-4 grid gap-2">
@@ -257,19 +334,20 @@ export default function ResultPage() {
             {report.events.length > 0 ? (
               <div className="mt-4 space-y-3">
                 {report.events.map((event) => (
-                  <div key={`${event.periodIndex}-${event.event.id}`} className="rounded-xl border border-white/[0.08] p-4">
-                    <div className="flex flex-wrap justify-between gap-2">
-                      <div>
-                        <p className="text-[10px] text-emerald-300">{event.periodLabel}</p>
-                        <p className="mt-1 text-sm font-semibold text-white">{event.event.title}</p>
-                      </div>
-                      <p className={`text-xs font-semibold ${event.impactPercent >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
-                        Impacto: {event.impactPercent >= 0 ? "+" : ""}{formatPercentage(event.impactPercent)}
-                      </p>
-                    </div>
-                    <p className="mt-2 text-xs leading-5 text-slate-400">{event.event.description}</p>
+                  <div key={`${event.periodIndex}-${event.event.id}`}>
+                    <EconomicNewsArticle
+                      event={event.event}
+                      showEducationalNote
+                    />
                     <p className="mt-2 text-[10px] text-slate-500">
-                      Patrimônio antes: {formatCurrencyFromCents(event.beforeCents)} · Depois: {formatCurrencyFromCents(event.afterCents)}
+                      Variação da carteira observada neste período:{" "}
+                      <span className={event.impactPercent >= 0 ? "text-emerald-300" : "text-rose-300"}>
+                        {event.impactPercent >= 0 ? "+" : ""}
+                        {formatPercentage(event.impactPercent)}
+                      </span>
+                      {" · "}Patrimônio antes:{" "}
+                      {formatCurrencyFromCents(event.beforeCents)} · depois:{" "}
+                      {formatCurrencyFromCents(event.afterCents)}
                     </p>
                   </div>
                 ))}
