@@ -286,7 +286,7 @@ begin
   ) values (
     target_classroom_id, (select auth.uid()), btrim(p_display_name)
   )
-  on conflict (classroom_id, student_id)
+  on conflict on constraint classroom_participants_pkey
   do update set display_name = excluded.display_name;
 
   return query

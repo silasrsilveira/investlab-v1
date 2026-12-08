@@ -11,15 +11,17 @@ export default function LoginForm() {
   return (
     <form action={action} className="mt-6 space-y-4">
       <div>
-        <label htmlFor="login-email" className="mb-2 block text-sm font-medium text-slate-300">
-          E-mail
+        <label htmlFor="login-username" className="mb-2 block text-sm font-medium text-slate-300">
+          Nome de usuário
         </label>
         <input
-          id="login-email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          maxLength={254}
+          id="login-username"
+          name="username"
+          type="text"
+          autoComplete="username"
+          minLength={3}
+          maxLength={32}
+          pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,31}"
           required
           className="w-full rounded-xl border border-white/10 bg-[#081321] px-4 py-3 text-sm text-white outline-none focus:border-sky-300/50"
         />

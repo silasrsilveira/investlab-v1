@@ -18,8 +18,13 @@ import {
 } from "./achievementSystem";
 import { FINANCIAL_QUIZ_QUESTIONS } from "./financialQuiz";
 import type { ClassroomSettings } from "./classroomTypes";
+import {
+  getOwnedStudentDraft,
+  getStudentDraftStorageKey,
+} from "./studentDraftStorage";
 
 export interface ChallengeDraft {
+  ownerId: string | null;
   name: string;
   avatarId: string;
   codename: string;
@@ -41,6 +46,7 @@ export interface ChallengeDraft {
 }
 
 const emptyDraft: ChallengeDraft = {
+  ownerId: null,
   name: "",
   avatarId: "bull",
   codename: "",
@@ -62,9 +68,12 @@ const emptyDraft: ChallengeDraft = {
 };
 
 const CHALLENGE_DRAFT_STORAGE_KEY = "investlab-challenge-draft";
+const UNCLAIMED_DRAFT_STORAGE_KEY = `${CHALLENGE_DRAFT_STORAGE_KEY}:unclaimed`;
 
 function normalizeDraft(savedDraft: ChallengeDraft): ChallengeDraft {
   const normalized = { ...emptyDraft, ...savedDraft };
+  normalized.ownerId =
+    typeof normalized.ownerId === "string" ? normalized.ownerId : null;
   const normalizeAnswers = (
     answers: Record<string, string> | null | undefined,
   ) => {
@@ -166,11 +175,18 @@ const ChallengeDraftContext = createContext<{
   setDraft: Dispatch<SetStateAction<ChallengeDraft>>;
   resetDraft: () => void;
   isHydrated: boolean;
+  activeOwnerId: string | null;
+  activateStudentScope: (
+    userId: string,
+    classroomSettings: ClassroomSettings,
+  ) => boolean;
+  deactivateStudentScope: (userId: string) => void;
 } | null>(null);
 
 export function ChallengeDraftProvider({ children }: { children: ReactNode }) {
   const [draft, setDraftState] = useState(emptyDraft);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [activeOwnerId, setActiveOwnerId] = useState<string | null>(null);
   const setDraft: Dispatch<SetStateAction<ChallengeDraft>> = (action) => {
     setDraftState((current) =>
       awardEligibleAchievements(
@@ -206,13 +222,104 @@ export function ChallengeDraftProvider({ children }: { children: ReactNode }) {
       CHALLENGE_DRAFT_STORAGE_KEY,
       JSON.stringify(draft),
     );
+    if (draft.ownerId) {
+      window.localStorage.setItem(
+        getStudentDraftStorageKey(draft.ownerId),
+        JSON.stringify(draft),
+      );
+    }
   }, [draft]);
+
+  function activateStudentScope(
+    userId: string,
+    classroomSettings: ClassroomSettings,
+  ) {
+    if (!hydratedRef.current) return false;
+    if (
+      activeOwnerId === userId &&
+      draft.ownerId === userId &&
+      draft.classroomSettings?.id === classroomSettings.id
+    ) {
+      return true;
+    }
+
+    try {
+      if (draft.ownerId && draft.ownerId !== userId) {
+        window.localStorage.setItem(
+          getStudentDraftStorageKey(draft.ownerId),
+          JSON.stringify(draft),
+        );
+      } else if (draft.ownerId === null) {
+        window.localStorage.setItem(
+          UNCLAIMED_DRAFT_STORAGE_KEY,
+          JSON.stringify(draft),
+        );
+      }
+
+      const saved = window.localStorage.getItem(
+        getStudentDraftStorageKey(userId),
+      );
+      const restored = saved
+        ? normalizeDraft(JSON.parse(saved) as ChallengeDraft)
+        : null;
+      const accountDraft = getOwnedStudentDraft(
+        restored,
+        userId,
+        emptyDraft,
+      );
+      const scopedDraft = awardEligibleAchievements({
+        ...accountDraft,
+        ownerId: userId,
+        classroomSettings,
+        ...(!accountDraft.simulationState
+          ? {
+              capitalChoice: "outro",
+              customCapital: (
+                classroomSettings.initialCapitalCents / 100
+              ).toFixed(2),
+            }
+          : {}),
+      });
+
+      window.localStorage.setItem(
+        getStudentDraftStorageKey(userId),
+        JSON.stringify(scopedDraft),
+      );
+      window.localStorage.setItem(
+        CHALLENGE_DRAFT_STORAGE_KEY,
+        JSON.stringify(scopedDraft),
+      );
+      setDraftState(scopedDraft);
+      setActiveOwnerId(userId);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function deactivateStudentScope(userId: string) {
+    if (draft.ownerId !== userId) return;
+    try {
+      window.localStorage.setItem(
+        getStudentDraftStorageKey(userId),
+        JSON.stringify(draft),
+      );
+      window.localStorage.setItem(
+        CHALLENGE_DRAFT_STORAGE_KEY,
+        JSON.stringify(emptyDraft),
+      );
+    } finally {
+      setDraftState(emptyDraft);
+      setActiveOwnerId(null);
+    }
+  }
 
   function resetDraft() {
     setDraft((current) => {
       const classroomSettings = current.classroomSettings;
       return {
         ...emptyDraft,
+        ownerId: current.ownerId,
         avatarId: current.avatarId,
         codename: current.codename,
         xp: current.xp,
@@ -232,7 +339,15 @@ export function ChallengeDraftProvider({ children }: { children: ReactNode }) {
 
   return (
     <ChallengeDraftContext.Provider
-      value={{ draft, setDraft, resetDraft, isHydrated }}
+      value={{
+        draft,
+        setDraft,
+        resetDraft,
+        isHydrated,
+        activeOwnerId,
+        activateStudentScope,
+        deactivateStudentScope,
+      }}
     >
       {children}
     </ChallengeDraftContext.Provider>

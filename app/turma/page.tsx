@@ -4,10 +4,12 @@ import BrandLogo from "../components/BrandLogo";
 import { PARTICIPANT_STATUS_LABELS, type Classroom } from "../lib/classroomTypes";
 import { formatCurrencyFromCents } from "../lib/portfolio-allocation";
 import { getAuthenticatedUser, isSupabaseConfigured } from "../lib/supabase/server";
-import { signOutAction } from "../acesso/actions";
 import SupabaseSetupNotice from "../components/SupabaseSetupNotice";
+import StudentDraftScope from "../components/StudentDraftScope";
+import ResetForeignStudentDraft from "../components/ResetForeignStudentDraft";
 import ContinueClassroomButton from "./ContinueClassroomButton";
 import JoinClassroomForm from "./JoinClassroomForm";
+import StudentSignOutButton from "./StudentSignOutButton";
 
 type SearchParams = Promise<{ erro?: string }>;
 
@@ -31,7 +33,9 @@ async function StudentClassroomDashboard({
   if (!isSupabaseConfigured()) return <SupabaseSetupNotice />;
   const { supabase, user, role } = await getAuthenticatedUser();
   if (!user) redirect("/acesso");
-  if (role === "teacher") redirect("/professor");
+  if (role !== "student") {
+    redirect(role === "admin" ? "/admin" : role === "teacher" ? "/professor" : "/acesso");
+  }
   const params = await searchParams;
 
   const { data: participantRows, error: participantError } = await supabase
@@ -68,11 +72,7 @@ async function StudentClassroomDashboard({
               Área do Participante
             </span>
           </div>
-          <form action={signOutAction}>
-            <button type="submit" className="min-h-10 rounded-lg border border-white/10 px-4 text-xs font-semibold text-slate-300 hover:bg-white/[0.04]">
-              Sair
-            </button>
-          </form>
+          <StudentSignOutButton userId={user.id} />
         </header>
 
         <section className="py-7">
@@ -87,6 +87,10 @@ async function StudentClassroomDashboard({
             turma em que ingressou.
           </p>
         </section>
+
+        {participants.length === 0 && (
+          <ResetForeignStudentDraft userId={user.id} />
+        )}
 
         {participants.length > 0 && (
           <div className="space-y-4">
@@ -127,7 +131,8 @@ async function StudentClassroomDashboard({
               );
             })}
             {classrooms[0] && (
-              <ContinueClassroomButton
+              <StudentDraftScope
+                userId={user.id}
                 classroomSettings={{
                   id: classrooms[0].id,
                   name: classrooms[0].name,
@@ -135,8 +140,18 @@ async function StudentClassroomDashboard({
                   durationYears: classrooms[0].duration_years,
                   seed: classrooms[0].seed,
                 }}
-                participantName={participants[0]?.display_name ?? ""}
-              />
+              >
+                <ContinueClassroomButton
+                  classroomSettings={{
+                    id: classrooms[0].id,
+                    name: classrooms[0].name,
+                    initialCapitalCents: classrooms[0].initial_capital_cents,
+                    durationYears: classrooms[0].duration_years,
+                    seed: classrooms[0].seed,
+                  }}
+                  participantName={participants[0]?.display_name ?? ""}
+                />
+              </StudentDraftScope>
             )}
           </div>
         )}

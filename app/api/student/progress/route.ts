@@ -18,9 +18,26 @@ export async function POST(request: NextRequest) {
   }
 
   const status = request.headers.get("x-investlab-status");
+  const classroomId = request.headers.get("x-investlab-classroom");
+  const ownerId = request.headers.get("x-investlab-owner");
   if (!isParticipantStatus(status)) {
     return NextResponse.json(
       { error: "Status de progresso inválido." },
+      { status: 400 },
+    );
+  }
+  if (
+    !classroomId ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      classroomId,
+    ) ||
+    !ownerId ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      ownerId,
+    )
+  ) {
+    return NextResponse.json(
+      { error: "Vínculo de turma inválido." },
       { status: 400 },
     );
   }
@@ -29,11 +46,15 @@ export async function POST(request: NextRequest) {
   if (!user || role !== "student") {
     return NextResponse.json({ synced: false });
   }
+  if (ownerId !== user.id) {
+    return NextResponse.json({ synced: false });
+  }
 
   const { data, error } = await supabase
     .from("classroom_participants")
     .update({ status })
     .eq("student_id", user.id)
+    .eq("classroom_id", classroomId)
     .select("student_id");
   if (error) {
     return NextResponse.json(

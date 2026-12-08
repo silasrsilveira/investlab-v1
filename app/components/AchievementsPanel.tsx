@@ -4,8 +4,12 @@ import { ACHIEVEMENTS } from "../lib/achievementSystem";
 import { useChallengeDraft } from "../lib/challenge-draft";
 
 export default function AchievementsPanel() {
-  const { draft } = useChallengeDraft();
-  const unlocked = new Set(draft.achievements);
+  const { draft, activeOwnerId } = useChallengeDraft();
+  const unlocked = new Set(
+    draft.ownerId === activeOwnerId && activeOwnerId
+      ? draft.achievements
+      : [],
+  );
 
   return (
     <section

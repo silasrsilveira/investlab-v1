@@ -6,6 +6,8 @@ import { formatCurrencyFromCents } from "../lib/portfolio-allocation";
 import { getAuthenticatedUser, isSupabaseConfigured } from "../lib/supabase/server";
 import { signOutAction } from "../acesso/actions";
 import SupabaseSetupNotice from "../components/SupabaseSetupNotice";
+import ResetForeignStudentDraft from "../components/ResetForeignStudentDraft";
+import AccountManagementForm from "../components/AccountManagementForm";
 import ClassroomForm from "./ClassroomForm";
 
 export default function ProfessorPage() {
@@ -20,7 +22,9 @@ async function ProfessorDashboard() {
   if (!isSupabaseConfigured()) return <SupabaseSetupNotice />;
   const { supabase, user, role } = await getAuthenticatedUser();
   if (!user) redirect("/acesso");
-  if (role !== "teacher") redirect("/turma");
+  if (role !== "teacher") {
+    redirect(role === "admin" ? "/admin" : role === "student" ? "/turma" : "/acesso");
+  }
 
   const { data: classRows, error: classesError } = await supabase
     .from("classrooms")
@@ -72,7 +76,13 @@ async function ProfessorDashboard() {
           </p>
         </section>
 
+        <ResetForeignStudentDraft userId={null} />
+
         <ClassroomForm />
+        <AccountManagementForm
+          actor="teacher"
+          classrooms={classrooms.map(({ id, name }) => ({ id, name }))}
+        />
 
         <section className="mt-8">
           <div className="flex flex-wrap items-end justify-between gap-2">

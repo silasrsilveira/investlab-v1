@@ -12,7 +12,9 @@ export default function JoinClassroomForm({
         ? "Informe um nome válido para aparecer na lista da turma."
         : error === "vinculo"
           ? "Esta conta já está vinculada a outra turma."
-          : null;
+          : error === "sem-turma"
+            ? "Para iniciar o desafio, primeiro entre em uma turma usando o código fornecido pelo professor."
+            : null;
 
   return (
     <section className="rounded-2xl border border-white/[0.08] bg-[#0c1929]/80 p-5 sm:p-7">

@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 
 export function isSupabaseConfigured() {
@@ -46,7 +47,7 @@ export async function getAuthenticatedUser() {
     data: { user },
     error,
   } = await supabase.auth.getUser();
-  if (error) {
+  if (error && !isAuthSessionMissingError(error)) {
     throw new Error(`Não foi possível validar a sessão: ${error.message}`);
   }
   if (!user) return { supabase, user: null, role: null };
@@ -63,6 +64,11 @@ export async function getAuthenticatedUser() {
   return {
     supabase,
     user,
-    role: profile?.role === "teacher" ? "teacher" : "student",
+    role:
+      profile?.role === "admin" ||
+      profile?.role === "teacher" ||
+      profile?.role === "student"
+        ? profile.role
+        : null,
   } as const;
 }

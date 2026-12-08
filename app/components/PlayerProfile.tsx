@@ -18,7 +18,11 @@ export const PLAYER_LEVELS = [
   { name: "Lenda da Faria Lima", minXp: 1000 },
 ] as const;
 
-export default function PlayerProfile() {
+export default function PlayerProfile({
+  embedded = false,
+}: {
+  embedded?: boolean;
+}) {
   const { draft, setDraft } = useChallengeDraft();
   const currentLevelIndex = PLAYER_LEVELS.reduce(
     (index, level, candidateIndex) =>
@@ -39,9 +43,13 @@ export default function PlayerProfile() {
   return (
     <section
       aria-labelledby="player-profile-title"
-      className="mb-12 rounded-3xl border border-white/[0.09] bg-[#0c1929]/80 p-5 shadow-xl shadow-black/10 sm:p-7 lg:p-8"
+      className={
+        embedded
+          ? "mt-6 border-t border-white/[0.08] pt-5"
+          : "mb-12 rounded-3xl border border-white/[0.09] bg-[#0c1929]/80 p-5 shadow-xl shadow-black/10 sm:p-7 lg:p-8"
+      }
     >
-      <div className="grid gap-8 lg:grid-cols-[1fr_1.1fr] lg:gap-10">
+      <div className="grid gap-6 lg:grid-cols-[1fr_1.1fr] lg:gap-8">
         <div>
           <div className="flex items-center gap-3">
             <div
@@ -58,10 +66,17 @@ export default function PlayerProfile() {
                 id="player-profile-title"
                 className="mt-1 text-lg font-semibold text-white sm:text-xl"
               >
-                Monte sua identidade de investidor
+                {embedded
+                  ? "Sua identidade de investidor"
+                  : "Monte sua identidade de investidor"}
               </h2>
             </div>
           </div>
+          {embedded && (
+            <p className="mt-2 text-xs leading-5 text-slate-400">
+              Escolha um avatar e um codinome para personalizar sua jornada.
+            </p>
+          )}
 
           <fieldset className="mt-6">
             <legend className="mb-3 text-sm font-medium text-slate-300">

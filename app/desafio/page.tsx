@@ -4,6 +4,7 @@ import { type FormEvent } from "react";
 import Link from "next/link";
 import BrandLogo from "../components/BrandLogo";
 import Footer from "../components/Footer";
+import PlayerProfile from "../components/PlayerProfile";
 import { useRouter } from "next/navigation";
 import ThemeToggle from "../components/ThemeToggle";
 import { useChallengeDraft } from "../lib/challenge-draft";
@@ -176,6 +177,7 @@ export default function DesafioPage() {
                 placeholder="Digite seu nome"
                 className={controlClass}
               />
+              <PlayerProfile embedded />
             </section>
 
             <section className="rounded-2xl border border-white/[0.08] bg-[#0c1929]/75 p-5 sm:p-7">

@@ -18,11 +18,22 @@ export default function ClassroomProgressSync() {
       : "in_progress";
 
   useEffect(() => {
-    if (!isHydrated) return;
+    if (
+      !isHydrated ||
+      !draft.ownerId ||
+      !draft.classroomSettings ||
+      status === "not_started"
+    ) {
+      return;
+    }
     let active = true;
     void fetch("/api/student/progress", {
       method: "POST",
-      headers: { "x-investlab-status": status },
+      headers: {
+        "x-investlab-status": status,
+        "x-investlab-classroom": draft.classroomSettings.id,
+        "x-investlab-owner": draft.ownerId,
+      },
     })
       .then(async (response) => {
         if (!response.ok) {
@@ -43,7 +54,13 @@ export default function ClassroomProgressSync() {
     return () => {
       active = false;
     };
-  }, [isHydrated, pathname, status]);
+  }, [
+    draft.classroomSettings,
+    draft.ownerId,
+    isHydrated,
+    pathname,
+    status,
+  ]);
 
   if (!syncError) return null;
   return (
