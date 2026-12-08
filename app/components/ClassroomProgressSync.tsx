@@ -1,16 +1,31 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useChallengeDraft } from "../lib/challenge-draft";
 import { SIMULATION_PERIODS } from "../lib/simulationEngine";
 import type { ParticipantStatus } from "../lib/classroomTypes";
+import { buildStudentProgressSummary } from "../lib/studentProgressSummary";
 
 export default function ClassroomProgressSync() {
   const pathname = usePathname();
   const { draft, isHydrated } = useChallengeDraft();
   const [syncError, setSyncError] = useState("");
   const simulation = draft.simulationState;
+  const summary = useMemo(
+    () =>
+      buildStudentProgressSummary({
+        name: draft.name,
+        avatarId: draft.avatarId,
+        xp: draft.xp,
+        achievements: draft.achievements,
+        initialQuizScore: draft.initialQuizScore,
+        finalQuizScore: draft.finalQuizScore,
+        analyzedInvestmentIds: draft.analyzedInvestmentIds,
+        simulationState: simulation,
+      }),
+    [draft, simulation],
+  );
   const status: ParticipantStatus = !simulation
     ? "not_started"
     : simulation.currentPeriodIndex >= SIMULATION_PERIODS.length - 1
@@ -21,8 +36,7 @@ export default function ClassroomProgressSync() {
     if (
       !isHydrated ||
       !draft.ownerId ||
-      !draft.classroomSettings ||
-      status === "not_started"
+      !draft.classroomSettings
     ) {
       return;
     }
@@ -30,23 +44,26 @@ export default function ClassroomProgressSync() {
     void fetch("/api/student/progress", {
       method: "POST",
       headers: {
-        "x-investlab-status": status,
-        "x-investlab-classroom": draft.classroomSettings.id,
-        "x-investlab-owner": draft.ownerId,
+        "content-type": "application/json",
       },
+      body: JSON.stringify({
+        status,
+        classroomId: draft.classroomSettings.id,
+        ownerId: draft.ownerId,
+        summary,
+      }),
     })
       .then(async (response) => {
-        if (!response.ok) {
-          throw new Error("Falha ao sincronizar o status da turma.");
-        }
         const result: { error?: string } = await response.json();
-        if (result.error) throw new Error(result.error);
+        if (!response.ok || result.error) {
+          throw new Error(result.error ?? "Falha ao sincronizar o progresso da turma.");
+        }
         if (active) setSyncError("");
       })
       .catch(() => {
         if (active) {
           setSyncError(
-            "Não foi possível atualizar o status da turma. Verifique sua conexão e tente novamente navegando para outra etapa.",
+            "Não foi possível salvar seu progresso da turma. Verifique sua conexão e tente novamente navegando para outra etapa.",
           );
         }
       });
@@ -59,6 +76,7 @@ export default function ClassroomProgressSync() {
     draft.ownerId,
     isHydrated,
     pathname,
+    summary,
     status,
   ]);
 
